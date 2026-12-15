@@ -208,7 +208,45 @@
     setTimeout(function () { t.classList.add('out'); }, 3600);
     setTimeout(function () { t.remove(); }, 4200);
   }
-  function checkAchievements() { /* Phase 5 */ }
+  function practiced(id) { return (state.practicedUnits[id] || 0) > 0; }
+  var ACHIEVEMENTS = [
+    ['pack', '🐾', 'Pack Leader', 'Practice the Animals unit ("you now outrank the dogs, grammatically")', function () { return practiced('animals'); }],
+    ['forecaster', '🌦️', 'Six-Season Forecaster', 'Practice the Outdoors unit', function () { return practiced('outdoors'); }],
+    ['menu', '🍝', 'Menu Decoder', 'Practice the Menu decoder unit', function () { return practiced('foodbridge'); }],
+    ['showrunner', '🎬', 'Showrunner', 'Finish 10 review episodes', function () { return state.counters.episodes >= 10; }],
+    ['cartographer', '🌳', 'Kinship Cartographer', 'Add 8 people to the family tree', function () { return state.family.length >= 8; }],
+    ['whisperer', '👨‍👩‍👧', 'In-Law Whisperer', 'Get 20 family-quiz answers right', function () { return state.counters.familyQuizCorrect >= 20; }],
+    ['first', '👣', 'প্রথম পদক্ষেপ First Steps', 'Finish your first practice session', function () { return state.counters.practices >= 1; }],
+    ['regular', '📚', 'Regular Student', 'Finish 5 practice sessions', function () { return state.counters.practices >= 5; }],
+    ['thou', '🎩', 'Thou Historian', 'Practice the Pronouns unit', function () { return practiced('pronouns'); }],
+    ['deboner', '🐟', 'Fish Deboner', 'Practice the Food unit', function () { return practiced('food'); }],
+    ['sweet', '❤️', 'Sweet Talker', 'Practice the Love unit', function () { return practiced('love'); }],
+    ['polyglot', '💍', 'Polyglot-in-Law', 'Practice every unit', function () { return units().length > 0 && units().every(function (u) { return practiced(u.id); }); }],
+    ['abugida', '🔤', 'Abugida Explorer', 'Visit Script School', function () { return state.visited.script; }],
+    ['etymologist', '🌳', 'Licensed Etymologist', 'Visit Word Roots', function () { return state.visited.roots; }],
+    ['machine', '⚙️', 'Conjugation Machine', 'Use the conjugator', function () { return state.counters.conjViews >= 1; }],
+    ['ear', '👂', 'Golden Ear', 'Get 10 minimal pairs right', function () { return state.counters.pairsCorrect >= 10; }],
+    ['cruncher', '🧱', 'Conjunct Cruncher', 'Get 10 conjuncts right', function () { return state.counters.conjunctsCorrect >= 10; }],
+    ['scribe', '⌨️', 'Steady Scribe', 'Get 10 typed answers right', function () { return state.counters.typedCorrect >= 10; }],
+    ['gardener', '🔁', 'Memory Gardener', 'Review 50 cards', function () { return state.counters.reviews >= 50; }],
+    ['century', '💥', 'Century', 'Earn 100 XP', function () { return state.xp >= 100; }],
+    ['pondit', '🌟', 'Pôndit (পণ্ডিত)', 'Earn 500 XP', function () { return state.xp >= 500; }],
+    ['fire', '🔥', 'Week of Fire', 'Reach a 7-day streak', function () { return state.streak >= 7; }]
+  ];
+  var checkingAch = false;
+  function checkAchievements() {
+    if (checkingAch) return;
+    checkingAch = true;
+    var fresh = ACHIEVEMENTS.filter(function (a) { return state.achievements.indexOf(a[0]) < 0 && a[4](); });
+    if (fresh.length) {
+      fresh.forEach(function (a) {
+        state.achievements.push(a[0]);
+        toast(a[1], '<b>Achievement unlocked: ' + bnify(a[2]) + '</b><br><span class="small">' + esc(a[3]) + '</span>');
+      });
+      save();
+    }
+    checkingAch = false;
+  }
 
   /* =====================================================================
    * 6b. SRS (simplified SM-2)
@@ -314,9 +352,6 @@
       root.innerHTML = '<div class="card"><h1>' + esc(title) + '</h1><p class="muted">' + esc(text) + '</p></div>';
     };
   }
-  views.family = stub('Family', 'Coming soon.');
-  views.review = stub('Review', 'Coming soon.');
-  views.stats = stub('Stats', 'Coming soon.');
 
   /* ---------- Grammar Atlas ---------- */
   views.grammar = function (root) {
@@ -858,6 +893,359 @@
       if (b) { showStrand(b.getAttribute('data-strand')); try { history.replaceState(null, '', '#/roots/' + b.getAttribute('data-strand')); } catch (err) { /* */ } current.arg = b.getAttribute('data-strand'); }
     });
     showStrand(strand);
+  };
+
+  /* ---------- Review ---------- */
+  var EPISODE_TITLES = ['The Classifier Clash', 'A Very Vowel-Harmony Reunion', 'Conjuncts & Consequences', 'The Monsoon of Memory',
+    'Love Island: Genitive Villa', 'The Great Bengali Bake-Off', 'Survivor: Sundarbans', 'Keeping Up with the Kinship Terms',
+    'The Real Housewords of Kolkata', '90 Day Fiancé: তুমি Edition', 'The Masked Lemma', 'Too Hot to Conjugate'];
+  var CONFESSIONALS = ['The judges exchange a look.', 'Penny raises one frosted eyebrow.', 'Momo is rooting for you from the couch.',
+    'Dramatic zoom. Tense music.', 'The studio audience holds its breath.', 'Somewhere, a tail stops mid-wag.',
+    'This word came here to WIN.', "Confessional cam: 'I just don't know who to trust.'"];
+
+  views.review = function (root, tab) {
+    tab = tab === 'cards' ? 'cards' : 'series';
+    root.innerHTML = '<div class="section-head"><h1>Review</h1></div><div class="pills">' +
+      '<button type="button" class="pill' + (tab === 'series' ? ' active' : '') + '" data-rtab="series">🎬 The Series</button>' +
+      '<button type="button" class="pill' + (tab === 'cards' ? ' active' : '') + '" data-rtab="cards">🃏 Cue Cards</button></div><div id="rbody"></div>';
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rtab]');
+      if (b) go('review', b.getAttribute('data-rtab') === 'cards' ? 'cards' : null);
+    });
+    var body = $('#rbody', root);
+    if (tab === 'cards') cueCards(body); else theSeries(body);
+  };
+
+  function glossPool() {
+    var all = [];
+    units().forEach(function (u) { u.vocab.forEach(function (w) { if (all.indexOf(w.gloss) < 0) all.push(w.gloss); }); });
+    return all;
+  }
+
+  function theSeries(body) {
+    var due = dueKeys(), learned = learnedKeys().length;
+    if (!due.length) {
+      body.innerHTML = '<div class="card center">' + dog('pennyStretch', 240) +
+        (learned ? '<h2>No episode tonight</h2><p>All ' + plural(learned, 'word') + ' are resting between seasons. Hank will ring the bell when the next one is due.</p>'
+          : '<h2>No contestants yet</h2><p>The villa is empty. Learn some words in Lessons and they will be cast in the next season.</p>') +
+        '<div class="row" style="justify-content:center"><button type="button" class="btn" data-gocards>🃏 Practice with cue cards</button><button type="button" class="btn secondary" data-golessons>Go to lessons</button></div></div>';
+      body.querySelector('[data-gocards]').onclick = function () { go('review', 'cards'); };
+      body.querySelector('[data-golessons]').onclick = function () { go('lessons'); };
+      return;
+    }
+    var cast = due.slice(0, 15), epNo = state.counters.episodes + 1, title = EPISODE_TITLES[(epNo - 1) % EPISODE_TITLES.length];
+    var survivors = [], eliminated = [], i = 0;
+    body.innerHTML = '<div class="card episode-banner"><p class="ep">Episode ' + epNo + '</p><h2>' + bnify(title) + '</h2><p>Tonight: ' + plural(cast.length, 'word') + ' re-enter the villa…</p>' +
+      '<div class="hero-dogs" style="min-height:0">' + dog('momoHappy', 90) + dog('pennyWise', 90) + '</div><p class="small" style="opacity:.8">Your hosts: Momo &amp; Penny</p>' +
+      '<button type="button" class="btn" data-start>Roll the tape ▶</button></div>';
+    body.querySelector('[data-start]').onclick = showCard;
+    var pool = glossPool();
+    function showCard() {
+      var item = wordByKey(cast[i]), w = item.word, done = false;
+      var opts = shuffle([w.gloss].concat(shuffle(item.unit.vocab.map(function (v) { return v.gloss; }).concat(pool).filter(function (g, k, a) { return g !== w.gloss && a.indexOf(g) === k; })).slice(0, 3)));
+      body.innerHTML = '<div class="practice"><div class="progress"><span style="width:' + (100 * i / cast.length) + '%"></span></div><p class="confessional">' + esc(pick(CONFESSIONALS)) + '</p>' +
+        '<div class="card"><p class="exercise-kind">Contestant ' + (i + 1) + ' of ' + cast.length + ' · ' + item.unit.emoji + ' ' + esc(item.unit.title) + '</p><div class="prompt-bn">' + esc(w.bn) + '</div><div class="center">' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
+        '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice" data-g="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div><div data-fb></div></div></div>';
+      body.onclick = function (e) {
+        if (e.target.closest('[data-next]')) { i++; if (i < cast.length) showCard(); else ceremony(); return; }
+        var b = e.target.closest('[data-g]');
+        if (!b || done) return;
+        done = true;
+        var ok = b.getAttribute('data-g') === w.gloss;
+        $all('[data-g]', body).forEach(function (x) { x.disabled = true; if (x.getAttribute('data-g') === w.gloss) x.classList.add('correct'); });
+        if (!ok) b.classList.add('wrong');
+        gradeSRS(cast[i], ok);
+        state.counters.reviews++;
+        if (ok) { addXP(3); survivors.push(w); } else { touchStreak(); eliminated.push(w); }
+        save();
+        $('[data-fb]', body).innerHTML = '<div class="feedback ' + (ok ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(ok ? pick(['momoHappy', 'pennyHappy']) : 'momoSeal', 60) + '</div><div class="fb-text"><b>' +
+          (ok ? 'Survivor! +3 XP' : 'Eliminated.') + '</b> <span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + (ok ? '' : '<br><span class="small">Back in the villa in 10 minutes.</span>') +
+          '</div><button type="button" class="btn" data-next>' + (i + 1 < cast.length ? 'Next contestant →' : 'To the ceremony 🌹') + '</button></div>';
+        $('[data-next]', body).focus();
+      };
+    }
+    function ceremony() {
+      state.counters.episodes++;
+      touchStreak();
+      save();
+      function li(w) { return '<li><span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '</li>'; }
+      body.onclick = null;
+      body.innerHTML = '<div class="card ceremony"><h2 class="center">🌹 The Elimination Ceremony</h2><p class="center muted">Episode ' + state.counters.episodes + ': ' + bnify(title) + '</p>' +
+        '<div class="grid wide"><div><h3>Survivors (' + survivors.length + ')</h3><ul>' + (survivors.map(li).join('') || '<li class="muted">Nobody. Dramatic.</li>') + '</ul></div>' +
+        '<div><h3>Eliminated (' + eliminated.length + ')</h3><ul>' + (eliminated.map(li).join('') || '<li class="muted">A clean sweep!</li>') + '</ul></div></div>' +
+        '<div class="center" style="margin-top:14px">' + dog('pennyNap', 220) + '<p class="small muted"><i>Penny is asleep at the reunion.</i></p></div>' +
+        '<div class="row" style="justify-content:center"><button type="button" class="btn" data-more>Next episode</button><button type="button" class="btn secondary" data-home>Home</button></div></div>';
+      body.querySelector('[data-more]').onclick = function () { go('review'); };
+      body.querySelector('[data-home]').onclick = function () { go('home'); };
+    }
+  }
+
+  // Cue Cards: pure practice, NEVER touches state.srs.
+  function cueCards(body) {
+    var learned = learnedKeys().map(wordByKey);
+    var decks = [];
+    if (learned.length) decks.push({ id: 'learned', emoji: '⭐', title: 'My learned words', words: learned.map(function (x) { return x.word; }) });
+    units().forEach(function (u) { decks.push({ id: u.id, emoji: u.emoji, title: u.title, words: u.vocab.slice() }); });
+    var everything = [];
+    units().forEach(function (u) { u.vocab.forEach(function (w) { everything.push(w); }); });
+    decks.push({ id: 'all', emoji: '🎲', title: 'Everything, shuffled', words: everything });
+    var chosen = null, side = 'bn';
+
+    function setup() {
+      body.innerHTML = hostBubble('pennyWise', "Penny's study hall. No scores, no schedule, no elimination ceremony. Hank has been asked to wait outside. He is ringing the bell from the hallway.") +
+        '<div class="card"><h3>1. Pick a deck</h3><div class="grid">' + decks.map(function (d) {
+          return '<button type="button" class="card tight deck-tile' + (chosen === d ? ' selected' : '') + '" data-deck="' + d.id + '"><span style="font-size:1.4rem">' + d.emoji + '</span> <b>' + esc(d.title) + '</b><div class="count">' + plural(d.words.length, 'card') + '</div></button>';
+        }).join('') + '</div></div>' +
+        '<div class="card"><h3>2. Which side up?</h3><div class="pills">' +
+        [['bn', 'বাংলা → English'], ['en', 'English → বাংলা'], ['mix', '🔀 Mixed']].map(function (s) { return '<button type="button" class="pill' + (side === s[0] ? ' active' : '') + '" data-side="' + s[0] + '">' + bnify(s[1]) + '</button>'; }).join('') +
+        '</div><button type="button" class="btn" data-go2' + (chosen ? '' : ' disabled') + '>Shuffle &amp; start</button></div>';
+      body.onclick = function (e) {
+        var d = e.target.closest('[data-deck]'), s = e.target.closest('[data-side]');
+        if (d) { chosen = decks.find(function (x) { return x.id === d.getAttribute('data-deck'); }); setup(); }
+        if (s) { side = s.getAttribute('data-side'); setup(); }
+        if (e.target.closest('[data-go2]') && chosen) run(chosen.words);
+      };
+    }
+
+    function backNote(w) {
+      var n = w.nerd || {}, t = n.etym || n.use || n.morph || '';
+      var m = /^.*?[.!?](\s|$)/.exec(t);
+      return m ? m[0] : t;
+    }
+
+    function run(words) {
+      var queue = shuffle(words).map(function (w) { return { w: w, up: side === 'mix' ? (Math.random() < 0.5 ? 'bn' : 'en') : side }; });
+      var total = queue.length, got = 0, again = 0, tricky = [], flipped = false;
+      function card() {
+        if (!queue.length) return end();
+        var c = queue[0], w = c.w;
+        flipped = false;
+        body.innerHTML = '<p class="card-progress">' + plural(queue.length, 'card') + ' left · ✓ ' + got + ' got it · ↺ ' + again + ' to revisit</p>' +
+          '<div class="flashcard-wrap"><button type="button" class="flashcard" aria-label="Flip card"><div class="face front">' +
+          (c.up === 'bn' ? '<div class="big-bn">' + esc(w.bn) + '</div>' : '<div class="big-en">' + esc(w.gloss) + '</div>') +
+          '<div class="hint">tap or press Space to flip</div></div><div class="face back"><div class="big-en">' + esc(w.gloss) + '</div><div class="big-bn" style="font-size:1.9rem">' + esc(w.bn) + '</div><div><i>' + esc(w.roman) + '</i> ' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
+          '<p class="small muted" style="margin-top:8px">' + bnify(backNote(w)) + '</p></div></button></div>' +
+          '<div class="row" style="justify-content:center"><button type="button" class="btn secondary" data-again disabled>↺ Again</button><button type="button" class="btn teal" data-got disabled>✓ Got it</button></div>' +
+          '<p class="center small muted" style="margin-top:8px"><kbd>Space</kbd> flip · <kbd>←</kbd> again · <kbd>→</kbd> got it</p>';
+      }
+      function flip() {
+        var f = $('.flashcard', body);
+        if (!f) return;
+        flipped = !flipped;
+        f.classList.toggle('flipped', flipped);
+        $('[data-again]', body).disabled = $('[data-got]', body).disabled = false;
+        if (flipped && queue[0].up === 'en') speak(queue[0].w.bn.replace(/[!?]/g, ''));
+      }
+      function answer(ok) {
+        if ($('[data-got]', body).disabled) return;
+        var c = queue.shift();
+        if (ok) got++; else { again++; queue.push(c); if (tricky.indexOf(c.w) < 0) tricky.push(c.w); }
+        card();
+      }
+      function end() {
+        var perfect = tricky.length === 0, xp = Math.max(1, Math.round(total / 3));
+        addXP(xp);
+        state.counters.cueCards += total;
+        save();
+        document.removeEventListener('keydown', keys);
+        body.innerHTML = '<div class="card center">' + dog(perfect ? 'momoChaseBall' : 'pennyHappy', perfect ? 420 : 160) +
+          '<h2>' + (perfect ? 'A perfect run!' : 'Deck complete') + '</h2><p>' + plural(total, 'card') + ' · +' + xp + ' XP</p>' +
+          (tricky.length ? '<div class="card tight" style="text-align:left"><h3>Tricky words</h3><ul>' + tricky.map(function (w) { return '<li><span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '</li>'; }).join('') + '</ul></div>' : '') +
+          '<div class="row" style="justify-content:center">' + (tricky.length ? '<button type="button" class="btn" data-drill>Drill the tricky ones</button>' : '') +
+          '<button type="button" class="btn secondary" data-reshuffle>Reshuffle this deck</button><button type="button" class="btn secondary" data-choose>Choose another deck</button></div></div>';
+        body.onclick = function (e) {
+          if (e.target.closest('[data-drill]')) run(tricky.slice());
+          if (e.target.closest('[data-reshuffle]')) run(words);
+          if (e.target.closest('[data-choose]')) setup();
+        };
+      }
+      function keys(e) {
+        if (!document.body.contains(body)) { document.removeEventListener('keydown', keys); return; }
+        if (!$('.flashcard', body)) return;
+        if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); flip(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
+      }
+      document.addEventListener('keydown', keys);
+      body.onclick = function (e) {
+        if (e.target.closest('[data-say]')) return;
+        if (e.target.closest('.flashcard')) { flip(); return; }
+        if (e.target.closest('[data-got]')) answer(true);
+        if (e.target.closest('[data-again]')) answer(false);
+      };
+      card();
+    }
+    setup();
+  }
+
+  /* ---------- Family ---------- */
+  function relById(id) { return window.DATA_FAMILY.relations.find(function (r) { return r.id === id; }); }
+  views.family = function (root, mode) {
+    var F = window.DATA_FAMILY;
+    mode = mode === 'quiz' ? 'quiz' : 'tree';
+    root.innerHTML = '<div class="section-head"><h1>Family</h1></div>' +
+      hostBubble('pennyWise', 'Penny advises: in a Bengali family you address elders by relationship, not by name. Add the real people in your life and the tree will tell you what to call them.') +
+      '<div class="pills"><button type="button" class="pill' + (mode === 'tree' ? ' active' : '') + '" data-fmode="tree">🌳 Family tree</button><button type="button" class="pill' + (mode === 'quiz' ? ' active' : '') + '" data-fmode="quiz">❓ Quiz me</button></div><div id="fbody"></div>';
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-fmode]');
+      if (b) go('family', b.getAttribute('data-fmode') === 'quiz' ? 'quiz' : null);
+    });
+    var body = $('#fbody', root);
+    if (mode === 'quiz') familyQuiz(body); else familyTree(body);
+  };
+
+  function kinCard(p, r) {
+    return '<div class="kin-card ' + r.side + '"><button type="button" class="icon-btn remove" title="Remove" aria-label="Remove ' + esc(p.name) + '" data-remove="' + p.id + '">✕</button>' +
+      '<div class="name">' + esc(p.name) + '</div><div class="term">' + esc(r.bn) + ' <span class="small" style="font-family:var(--font-ui);font-weight:400"><i>' + esc(r.roman) + '</i></span></div>' +
+      '<div class="small">' + esc(r.en) + '</div><div class="addr">Call them: ' + bnify(r.address) + '</div>' +
+      (r.id === 'shala' ? '<div class="warning small">⚠️ শালা is also a common swear word — address him by name.</div>' : '') +
+      '<div class="note">' + bnify(r.note) + '</div></div>';
+  }
+  function familyTree(body) {
+    var F = window.DATA_FAMILY;
+    var opts = F.groups.map(function (g) {
+      return '<optgroup label="' + g.emoji + ' ' + esc(g.title) + '">' + F.relations.filter(function (r) { return r.group === g.id; }).map(function (r) {
+        return '<option value="' + r.id + '">' + esc(r.en) + ' — ' + r.bn + ' (' + esc(r.roman) + ')</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    body.innerHTML = '<div class="card"><h3>Add a person</h3><form class="form-row" data-add><select required aria-label="Relationship" id="relsel">' + opts + '</select><input type="text" id="relname" required placeholder="Their name, e.g. Ruma" aria-label="Name" maxlength="40"><button class="btn" type="submit">Add</button></form>' +
+      '<div id="relhint" class="small" style="margin-top:8px"></div></div>' +
+      '<div class="side-legend" style="margin-bottom:12px"><span class="his">Arpan\'s side</span><span class="hers">Your side</span><span class="shared">Shared</span></div><div id="tree"></div>';
+    function hint() {
+      var r = relById($('#relsel', body).value);
+      $('#relhint', body).innerHTML = r ? '<b>' + esc(r.bn) + '</b> <i>' + esc(r.roman) + '</i> · address: ' + bnify(r.address) +
+        (r.id === 'shala' ? '<div class="warning" style="margin-top:8px">⚠️ Careful: <span class="bn">শালা</span> (shala) is also a common swear word. Arpan should address him by name.</div>' : '') : '';
+    }
+    function drawTree() {
+      var people = state.family.map(function (p) { return { p: p, r: relById(p.relationId) }; }).filter(function (x) { return x.r; });
+      $('#tree', body).innerHTML = F.generations.map(function (g) {
+        var row = people.filter(function (x) { return x.r.gen === g.gen; });
+        var honorary = g.gen === 1 ? F.honorary.map(function (h) {
+          return '<div class="kin-card shared"><div class="name">' + bnify(h.name) + ' <span class="small muted">🐾 honorary daughter</span></div><div class="addr">Call her: <span class="bn">মা</span>, or her name</div><div class="note">' + esc(h.note) + '</div></div>';
+        }).join('') : '';
+        if (!row.length && !honorary) return '';
+        return '<div class="gen-row"><h3>' + esc(g.title) + '</h3><div class="kin-cards">' + row.map(function (x) { return kinCard(x.p, x.r); }).join('') + honorary + '</div></div>';
+      }).join('') + (people.length ? '' : '<p class="muted center">Your tree is empty so far — add Arpan\'s parents to begin. (Momo and Penny have already moved in.)</p>');
+    }
+    $('#relsel', body).addEventListener('change', hint);
+    body.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = $('#relname', body).value.trim();
+      if (!name) return;
+      state.family.push({ id: Date.now() + Math.floor(Math.random() * 1000), relationId: $('#relsel', body).value, name: name });
+      save();
+      $('#relname', body).value = '';
+      drawTree();
+    });
+    body.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-remove]');
+      if (b) {
+        var id = +b.getAttribute('data-remove');
+        state.family = state.family.filter(function (p) { return p.id !== id; });
+        save(); drawTree();
+      }
+    });
+    hint(); drawTree();
+  }
+
+  function familyQuiz(body) {
+    var F = window.DATA_FAMILY;
+    var people = state.family.map(function (p) { return { p: p, r: relById(p.relationId) }; }).filter(function (x) { return x.r; });
+    if (!people.length) {
+      body.innerHTML = '<div class="card center"><p>The quiz asks about <b>your</b> family, so add some people to the tree first.</p><button type="button" class="btn" data-tree>Open the family tree</button></div>';
+      body.querySelector('[data-tree]').onclick = function () { go('family'); };
+      return;
+    }
+    var score = 0, asked = 0;
+    function question() {
+      var target = pick(people), q, answer, opts;
+      var otherNames = people.filter(function (x) { return x.r.id !== target.r.id; }).map(function (x) { return x.p.name; });
+      if (otherNames.length >= 1 && Math.random() < 0.5) {
+        q = 'Who is your <span class="bn">' + esc(target.r.bn) + '</span> <i>' + esc(target.r.roman) + '</i>?';
+        answer = target.p.name;
+        opts = shuffle([answer].concat(shuffle(otherNames.filter(function (n, i, a) { return n !== answer && a.indexOf(n) === i; })).slice(0, 3)));
+      } else {
+        q = 'What do you call <b>' + esc(target.p.name) + '</b>? <span class="small muted">(' + esc(target.r.en) + ')</span>';
+        answer = target.r.bn + ' (' + target.r.roman + ')';
+        opts = shuffle([answer].concat(shuffle(F.relations.filter(function (r) { return r.bn !== target.r.bn; }).map(function (r) { return r.bn + ' (' + r.roman + ')'; })).slice(0, 3)));
+      }
+      var done = false;
+      body.innerHTML = '<div class="card practice"><p class="exercise-kind">Family quiz · ' + score + '/' + asked + '</p><p class="prompt-en" style="font-size:1.3rem">' + q + '</p>' +
+        '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice" data-a="' + esc(o) + '">' + bnify(o) + '</button>'; }).join('') + '</div><div data-fb></div></div>';
+      body.onclick = function (e) {
+        if (e.target.closest('[data-next]')) { question(); return; }
+        var b = e.target.closest('[data-a]');
+        if (!b || done) return;
+        done = true; asked++;
+        var ok = b.getAttribute('data-a') === answer;
+        $all('[data-a]', body).forEach(function (x) { x.disabled = true; if (x.getAttribute('data-a') === answer) x.classList.add('correct'); });
+        if (!ok) b.classList.add('wrong');
+        if (ok) { score++; state.counters.familyQuizCorrect++; addXP(2); } else touchStreak();
+        save();
+        $('[data-fb]', body).innerHTML = '<div class="feedback ' + (ok ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(ok ? 'pennyHappy' : 'momoSeal', 56) + '</div><div class="fb-text"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> ' +
+          esc(target.p.name) + ' is your <span class="bn">' + esc(target.r.bn) + '</span> (' + esc(target.r.en) + ') — call them ' + bnify(target.r.address) + '.' +
+          (target.r.id === 'shala' ? '<br><span class="small">⚠️ Remember: শালা is also a swear word — use his name.</span>' : '') + '</div><button type="button" class="btn" data-next>Next →</button></div>';
+      };
+    }
+    question();
+  }
+
+  /* ---------- Stats ---------- */
+  views.stats = function (root) {
+    var learned = learnedKeys().length;
+    // 12-week heatmap, columns = weeks ending this week
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var start = new Date(today); start.setDate(start.getDate() - (7 * 11 + today.getDay()));
+    var cells = [];
+    for (var d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) {
+      var k = dateKey(d), xp = state.activity[k] || 0;
+      var lvl = xp === 0 ? 0 : xp < 15 ? 1 : xp < 40 ? 2 : xp < 80 ? 3 : 4;
+      cells.push('<span class="day' + (lvl ? ' l' + lvl : '') + '" title="' + k + ': ' + xp + ' XP"></span>');
+    }
+    root.innerHTML = '<div class="section-head"><h1>Stats</h1></div>' +
+      '<div class="stat-tiles" style="margin-bottom:18px">' +
+      [[state.xp, 'XP earned ✨'], [state.streak, 'daily walks in a row 🐾'], [learned, 'words learned'], [state.counters.practices, 'practice sessions'], [state.counters.episodes, 'review episodes'], [state.achievements.length + '/' + ACHIEVEMENTS.length, 'achievements']].map(function (t) {
+        return '<div class="stat-tile"><div class="v">' + t[0] + '</div><div class="l">' + t[1] + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="card"><h2>Activity — last 12 weeks</h2><div class="heatmap" aria-label="Daily XP heatmap">' + cells.join('') + '</div>' +
+      '<div class="heat-legend">less <i style="background:#efe7da"></i><i style="background:#f6e7bd"></i><i style="background:#e5bf6a"></i><i style="background:#d98a4a"></i><i style="background:#c1502e"></i> more</div></div>' +
+      '<div class="card"><h2>Mastery by unit</h2>' + units().map(function (u) {
+        var p = unitProgress(u), pct = Math.round(100 * p.learned / p.total);
+        return '<div class="mastery-row"><span>' + u.emoji + ' ' + esc(u.title) + '</span><div class="bar" title="' + p.learned + ' learned, ' + p.mastered + ' mastered of ' + p.total + '"><span style="width:' + pct + '%"></span></div><span class="small">' + pct + '%</span></div>';
+      }).join('') + '</div>' +
+      '<div class="card"><h2>Achievements</h2><div class="ach-grid">' + ACHIEVEMENTS.map(function (a) {
+        var got = state.achievements.indexOf(a[0]) >= 0;
+        return '<div class="ach' + (got ? '' : ' locked') + '" title="' + (got ? 'Unlocked' : 'Locked') + '"><span class="e">' + a[1] + '</span><div><div class="n">' + bnify(a[2]) + '</div><div class="c">' + esc(a[3]) + '</div></div></div>';
+      }).join('') + '</div></div>' +
+      '<div class="card"><h2>Backup</h2><p class="small muted">Progress lives in this browser only. Export it to keep a copy or move to another device.</p><div class="row">' +
+      '<button type="button" class="btn" data-export>⬇ Export progress</button><label class="btn secondary" style="cursor:pointer">⬆ Import progress<input type="file" accept="application/json,.json" data-import hidden></label></div><p class="small" id="importmsg"></p></div>';
+    root.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-export]')) return;
+      var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'bhasha-bondhu-progress-' + dateKey() + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+    root.addEventListener('change', function (e) {
+      var inp = e.target.closest('[data-import]');
+      if (!inp || !inp.files[0]) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(reader.result);
+          if (!isPlainObject(data) || typeof data.xp !== 'number') throw new Error('not a progress file');
+          state = mergeDefaults(DEFAULTS, data);
+          save();
+          go('stats');
+          toast('✅', 'Progress imported.');
+        } catch (err) {
+          $('#importmsg', root).textContent = 'That file could not be imported: ' + err.message + '.';
+        }
+      };
+      reader.readAsText(inp.files[0]);
+    });
   };
 
   /* =====================================================================
