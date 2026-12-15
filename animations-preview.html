@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bhasha Bondhu · Mascot gallery</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body { padding: 24px; }
+  .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; max-width: 1200px; margin: 0 auto; }
+  .gal.wide { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+  figure { margin: 0; background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 2px 10px rgba(60,40,20,.08); text-align: center; }
+  figcaption { font-family: Inter, system-ui, sans-serif; font-size: 14px; color: #6b5a4c; margin-top: 8px; }
+  figcaption code { color: #9c3c20; }
+  h1, h2 { font-family: Fraunces, Georgia, serif; max-width: 1200px; margin: 24px auto 12px; }
+</style>
+</head>
+<body>
+<h1>Momo, Penny &amp; Hank: mascot gallery</h1>
+<p style="max-width:1200px;margin:0 auto">Every pose and scene from <code>mascots.js</code>. Runners move left → right, facing the way they go.</p>
+<h2>Static poses</h2>
+<div class="gal" id="poses"></div>
+<h2>Animated scenes</h2>
+<div class="gal wide" id="scenes"></div>
+<script src="mascots.js"></script>
+<script>
+  function fill(id, names, size) {
+    var box = document.getElementById(id);
+    names.forEach(function (n) {
+      var f = document.createElement('figure');
+      f.innerHTML = MASCOTS[n](size) + '<figcaption><code>' + n + '</code></figcaption>';
+      box.appendChild(f);
+    });
+  }
+  fill('poses', MASCOTS.poses, 200);
+  fill('scenes', MASCOTS.scenes, 400);
+</script>
+</body>
+</html>
