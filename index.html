@@ -10,20 +10,20 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Bhasha Bondhu">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,600&family=Inter:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <button class="brand" id="brand" type="button" aria-label="Bhasha Bondhu, go home">
-        <span class="brand-bn bn">ভাষা বন্ধু</span>
-        <span class="brand-en">Bhasha Bondhu</span>
+        <svg class="wordmark" viewBox="0 0 180 80" role="img" aria-label="ভাষা বন্ধু · Bhasha Bondhu" focusable="false"><defs><clipPath id="wm-clip"><rect x="44" y="-10" width="9" height="100"/><rect x="85" y="-10" width="9" height="100"/><rect x="148" y="59" width="32" height="24"/></clipPath></defs><text x="6" y="50" font-family="'Noto Serif Bengali', serif" font-weight="700" font-size="52" fill="#c1502e">ভাষা বন্ধু</text><path d="M8,73 C48,77 110,76 146,70 C162,67 172,60 176,50" fill="none" stroke="#d9a62e" stroke-width="2.2" stroke-linecap="round"/><text class="wm-en" x="22" y="60" transform="rotate(-3 22 60)" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="600" font-size="19" textLength="140" lengthAdjust="spacing" fill="#2e6e65" stroke="#faf6ef" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke">Bhasha Bondhu</text><g clip-path="url(#wm-clip)"><text x="6" y="50" font-family="'Noto Serif Bengali', serif" font-weight="700" font-size="52" fill="#c1502e">ভাষা বন্ধু</text></g></svg>
       </button>
       <nav class="nav" id="nav" aria-label="Sections">
         <button type="button" data-view="home">Home</button>
@@ -45,6 +45,28 @@
   </header>
 
   <main id="app" tabindex="-1"></main>
+
+  <!-- Phone navigation: bottom tab bar + "More" sheet (hidden on wide screens) -->
+  <nav class="tabbar" id="tabbar" aria-label="Sections">
+    <button type="button" data-tab="home"><span class="ti">🏠</span><span>Home</span></button>
+    <button type="button" data-tab="lessons"><span class="ti">📖</span><span>Lessons</span></button>
+    <button type="button" data-tab="review"><span class="ti">🎬</span><span>Review</span><b class="tab-count" id="tab-due" hidden></b></button>
+    <button type="button" data-tab="lab"><span class="ti">🧪</span><span>Lab</span></button>
+    <button type="button" data-tab="more" aria-haspopup="dialog" aria-controls="more-sheet"><span class="ti">☰</span><span>More</span></button>
+  </nav>
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+  <div class="sheet" id="more-sheet" role="dialog" aria-modal="true" aria-label="More sections" hidden>
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-grid">
+      <button type="button" data-more="script"><span class="ti">🔤</span>Script School</button>
+      <button type="button" data-more="grammar"><span class="ti">🗺️</span>Grammar Atlas</button>
+      <button type="button" data-more="roots"><span class="ti">🌳</span>Word Roots</button>
+      <button type="button" data-more="culture"><span class="ti">🪔</span>Culture</button>
+      <button type="button" data-more="family"><span class="ti">👪</span>Family</button>
+      <button type="button" data-more="stats"><span class="ti">📊</span>Stats</button>
+    </div>
+    <button type="button" class="btn secondary sheet-tour" data-tour-start>🐾 Take the tour again</button>
+  </div>
 
   <footer class="footer">
     <div class="footer-strip" aria-hidden="true"><svg width="100%" height="26" aria-hidden="true" focusable="false"><defs><pattern id="footer-motif" width="220" height="26" patternUnits="userSpaceOnUse"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -136,6 +158,7 @@
   <script src="data-culture.js"></script>
   <script src="data-lab.js"></script>
   <script src="data-family.js"></script>
+  <script src="data-pups.js"></script>
   <script src="mascots.js"></script>
   <script src="app.js"></script>
   <script>

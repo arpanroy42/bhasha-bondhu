@@ -21,12 +21,13 @@ only registers over http/https.
 | `styles.css` | All styles. Palette in CSS variables at the top. |
 | `app.js` | One IIFE: state, SRS, router, every view, exercises, achievements. |
 | `mascots.js` | `window.MASCOTS`: `MASCOTS.poseName(px)` returns an `<svg>` string. |
+| `data-pups.js` | The dogs' personalities: jokes, scene captions, greetings. `{mom}` is filled from the local family tree; never put real names here (the repo is public). |
 | `data-*.js` | Content. Each is a classic script that sets one `window.DATA_*` global (no ES modules, so `file://` works). |
 | `sw.js`, `manifest.json`, `icon-*.png`, `apple-touch-icon.png` | PWA. |
 | `animations-preview.html` | Gallery of every pose and scene, for mascot work. |
 | `SPEC.md` | The full product spec (v3.7). Section numbers are referenced below. |
 
-Script order matters: `data-script, data-lessons, data-grammar, data-roots, data-culture, data-lab, data-family, mascots, app`.
+Script order matters: `data-script, data-lessons, data-grammar, data-roots, data-culture, data-lab, data-family, data-pups, mascots, app`.
 
 ## State
 
@@ -75,11 +76,21 @@ Two rigs in `mascots.js`:
 To add a pose: write `M.newPose = function (s) { return svg(w, h, s, markup, 'aria label'); }`, add the
 name to `M.poses` or `M.scenes`, and it appears in the gallery.
 
+## Phone layout, tour, personality
+
+- Under 720px the top nav is hidden and `#tabbar` (bottom) plus the `#more-sheet` take over. Views in `FOCUS_VIEWS` hide the tab bar.
+- The guided tour is the `TOUR` array in `app.js`: each step has a desktop selector (`sel`) and an optional phone selector (`mob`).
+  It runs once (`state.tour.done`); add `?notour` to the URL to suppress it in automated checks. Any element with
+  `data-tour-start` replays it.
+- Pup logic: `homeGreeting()` (away ≥3 days → muddy Hank; due words → Hank's bell; morning → Penny; usual study hour → Hank),
+  `pupCorner()`, Momo's streak commentary in practice, and five pup achievements. Study hours are kept in `state.pup.hours`.
+- The header wordmark is inline SVG in `index.html`. The English is drawn over the Bengali, then the Bengali is redrawn through a
+  clip path, which puts it back on top at the two া strokes and the ু tail. That is the weave.
+
 ## Service worker
 
 `sw.js` precaches the app files under a versioned cache (`VERSION`). App files are **network-first**
-(updates land immediately when online) and fonts are **cache-first**. **Bump `VERSION` whenever you add
-or rename a file**, and add new files to `APP_FILES`.
+(updates land immediately when online) and fonts are **cache-first**. **Bump `VERSION` on every release** (currently `bb-v2`), and add new files to `APP_FILES`.
 
 ## Checking a change
 

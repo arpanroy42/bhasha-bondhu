@@ -1,9 +1,9 @@
 /* Bhasha Bondhu service worker. Bump VERSION whenever any app file changes. */
-var VERSION = 'bb-v1';
+var VERSION = 'bb-v2';
 var FONT_CACHE = 'bb-fonts-v1';
 var APP_FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'mascots.js',
-  'data-script.js', 'data-lessons.js', 'data-grammar.js', 'data-roots.js', 'data-culture.js', 'data-lab.js', 'data-family.js',
+  'data-script.js', 'data-lessons.js', 'data-grammar.js', 'data-roots.js', 'data-culture.js', 'data-lab.js', 'data-family.js', 'data-pups.js',
   'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'
 ];
 
