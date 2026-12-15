@@ -1,4 +1,4 @@
-/* Family data: 28 relations (SPEC §8). gen: -2 grandparents … +1 children. side: his / hers / shared. */
+/* Family data: the 28 relations of SPEC §8, plus বৌদি, ভাগ্নে and ভাইপো (her side). gen: -2 grandparents … +1 children. side: his / hers / shared. */
 window.DATA_FAMILY = {
   groups: [
     { id: 'parents', title: "Arpan's parents & grandparents", emoji: '🏠' },
@@ -66,6 +66,8 @@ window.DATA_FAMILY = {
     { id: 'bhayra', group: 'yours', gen: 0, side: 'hers', en: "Your sister's husband", bn: 'ভায়রাভাই', roman: 'bhayra-bhai', address: 'ভাই bhai',
       note: 'Two men married to sisters. Bengali has a word for it; English does not ("co-brother-in-law" is Indian English).' },
 
+    { id: 'boudi', group: 'yours', gen: 0, side: 'hers', en: "Your older brother's wife", bn: 'বৌদি', roman: 'boudi', address: 'বৌদি boudi',
+      note: 'বৌ (bou, wife) + দি (from দিদি, older sister): "sister-wife". Everyone calls an older brother\'s wife বৌদি, Arpan included. One of the warmest words in the language.' },
     { id: 'chhele', group: 'kids', gen: 1, side: 'shared', en: 'Son', bn: 'ছেলে', roman: 'chhele', address: 'বাবা (yes, really!)',
       note: 'Bengali parents often call their son বাবা and their daughter মা — the parent\'s title is gifted to the child as an endearment.' },
     { id: 'meye', group: 'kids', gen: 1, side: 'shared', en: 'Daughter', bn: 'মেয়ে', roman: 'meye', address: 'মা (yes, really!)',
@@ -73,7 +75,11 @@ window.DATA_FAMILY = {
     { id: 'bhaipo', group: 'kids', gen: 1, side: 'his', en: "Brother's son / daughter (his side)", bn: 'ভাইপো / ভাইঝি', roman: 'bhaipo / bhaijhi', address: 'by name',
       note: 'ভাই + পো "son" / ঝি "daughter" (from Sanskrit putra / duhitṛ — ঝি is a distant cousin of English daughter). You will be their কাকিমা or জেঠিমা.' },
     { id: 'bonpo', group: 'kids', gen: 1, side: 'hers', en: "Sister's son / daughter", bn: 'বোনপো / বোনঝি', roman: 'bonpo / bonjhi', address: 'by name',
-      note: 'What a woman calls her own sister\'s children. (A man calls his sister\'s children ভাগ্নে / ভাগ্নী.) You will be their মাসি — the beloved aunt.' }
+      note: 'What a woman calls her own sister\'s children. (A man calls his sister\'s children ভাগ্নে / ভাগ্নী.) You will be their মাসি — the beloved aunt.' },
+    { id: 'bhagne', group: 'kids', gen: 1, side: 'his', en: "Arpan's sister's son / daughter", bn: 'ভাগ্নে / ভাগ্নী', roman: 'bhagne / bhagni', address: 'by name',
+      note: 'What a man calls his sister\'s children, and what you call them too. They call Arpan মামা (mama) and you মামি (mami). The মামা is traditionally the fun uncle who brings sweets.' },
+    { id: 'her-bhaipo', group: 'kids', gen: 1, side: 'hers', en: "Your brother's son / daughter", bn: 'ভাইপো / ভাইঝি', roman: 'bhaipo / bhaijhi', address: 'by name',
+      note: 'Your brother\'s children. In a Bengali family they would call you পিসি (pishi, father\'s sister) and Arpan পিসেমশাই (pishemoshai). পিসি is famous for spoiling them.' }
   ],
   honorary: [
     { name: 'মোমো Momo', note: 'Honorary daughter. Addressed as মা when good, মোমো! when not. Sleeps on your side of the bed.' },

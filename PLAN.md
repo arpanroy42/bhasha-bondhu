@@ -16,8 +16,11 @@ Each phase was checked in a headless browser (no console errors) and committed.
 | 6 | SVG mascots: Momo, Penny and Hank in static poses, drawn from photos of the real dogs. |
 | 7 | Animated scenes (SMIL) and `animations-preview.html`. |
 | 8 | Polish: alpona × Maine corners and footer strip, PWA (manifest, icons, offline service worker), mobile check, docs. |
+| 9 | Bengali/English wordmark (Bengali above, English below with clear space); phone tab bar, More sheet, focus mode, swipeable cue cards, bigger tap targets; pup personalities (7 new scenes, Pup Corner, time-aware greetings, streak commentary, 5 achievements); first-run guided tour; বৌদি, ভাগ্নে and ভাইপো added to Family. |
 
 Decisions taken during the build:
+- Real family names stay out of the public code; Maggie enters them in her own tree (device-only).
+- On phones a bottom tab bar replaces the wrapping nav (SPEC §3 said the nav wraps; changed at Arpan's request for a better phone experience).
 - Momo's saddle is a deep brown-black to match her photos (the spec said "darker brown").
 - Hank has no photos, so he is Penny recoloured per the spec.
 - Culture text calls Maggie a fiancée rather than a wife, for now.

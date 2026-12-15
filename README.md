@@ -18,14 +18,24 @@ Live at **https://arpanroy42.github.io/bhasha-bondhu/** once GitHub Pages is swi
 | **Culture** | Kinship, adda, pujo, mishti, the wedding and more. |
 | **Family** | Build your Bengali family tree (his side, her side) and quiz yourself on kin terms. |
 | **Review** | Spaced repetition presented as a reality-TV series, plus free-flip cue cards. |
-| **Stats** | Streak, XP, heatmap, mastery per unit, 22 achievements, backup export/import. |
+| **Stats** | Streak, XP, heatmap, mastery per unit, 27 achievements, backup export/import. |
+| **Pup Corner** (Home) | Tap Momo, Penny or Hank for a scene and a joke. They also greet you by time of day, cheer practice streaks and notice when you've been away. |
 
 ## Using it
 
+- The first visit starts a short guided tour, hosted by the dogs. Replay it any time from **Stats** or **More**.
 - Open the site and press **Start learning**. Progress saves in the browser automatically,
   with no account and nothing sent anywhere.
 - **Back up** from Stats → *Export progress* (a `.json` file). *Import* restores it on any device.
 - Everything works offline after the first visit.
+
+## On a phone
+
+Sections live in the tab bar at the bottom (Home, Lessons, Review, Lab, **More**). Practice hides the tab bar so the exercise gets the whole screen. In cue cards, swipe right for "got it" and left for "again".
+
+## Family names stay private
+
+The site is public, so no real family names are in its code. Names typed into the Family tree are saved only in the browser on that device. Hank's jokes about his mom use whatever name is entered there for "Your mother".
 
 ## Install on iPhone or iPad
 

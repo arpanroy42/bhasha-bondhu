@@ -20,7 +20,9 @@
       practices: 0, reviews: 0, episodes: 0, typedCorrect: 0, pairsCorrect: 0,
       conjunctsCorrect: 0, conjViews: 0, familyQuizCorrect: 0, cueCards: 0
     },
-    practicedUnits: {}      // unitId: number of finished sessions
+    practicedUnits: {},     // unitId: number of finished sessions
+    pup: { bestRun: 0, early: false, late: false, cameBack: false, hours: {} },  // hours: "20": [dateKeys]
+    tour: { done: false }
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -84,6 +86,22 @@
    * ===================================================================== */
   var views = {};
   var NAV_PARENT = { unit: 'lessons', practice: 'lessons', article: 'grammar', culturearticle: 'culture' };
+  var FOCUS_VIEWS = ['practice'];   // phone: hide the tab bar so the exercise has the whole screen
+
+  /* Phone "More" sheet */
+  function openSheet() {
+    var s = $('#more-sheet'), bd = $('#sheet-backdrop');
+    if (!s) return;
+    s.hidden = bd.hidden = false;
+    requestAnimationFrame(function () { s.classList.add('open'); bd.classList.add('open'); });
+    var first = $('[data-more]', s); if (first) first.focus();
+  }
+  function closeSheet() {
+    var s = $('#more-sheet'), bd = $('#sheet-backdrop');
+    if (!s || s.hidden) return;
+    s.classList.remove('open'); bd.classList.remove('open');
+    s.hidden = bd.hidden = true;
+  }
   var current = { view: null, arg: null };
   var app = document.getElementById('app');
 
@@ -99,6 +117,10 @@
   function render() {
     var navName = NAV_PARENT[current.view] || current.view;
     $all('#nav button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-view') === navName); });
+    var tabName = ['home', 'lessons', 'review', 'lab'].indexOf(navName) >= 0 ? navName : 'more';
+    $all('#tabbar [data-tab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === tabName); });
+    document.body.classList.toggle('focus-mode', FOCUS_VIEWS.indexOf(current.view) >= 0);
+    closeSheet();
     stopSpeech();
     app.innerHTML = '';
     window.scrollTo(0, 0);
@@ -136,7 +158,10 @@
     if (s.textContent !== st) { s.textContent = st; bump(s); }
     if (x.textContent !== xt) { x.textContent = xt; bump(x); }
     s.title = 'Daily walks: ' + plural(state.streak, 'day') + ' in a row';
+    var td = $('#tab-due');
+    if (td) { var n = dueKeys().length; td.hidden = !n; td.textContent = n > 99 ? '99+' : n; }
   }
+  function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* unsupported */ } }
   function bump(node) { node.classList.remove('bump'); void node.offsetWidth; node.classList.add('bump'); }
 
   // First activity of a day: streak+1 if yesterday was active, else 1.
@@ -204,7 +229,9 @@
    * ===================================================================== */
   function toast(emoji, html) {
     var t = el('<div class="toast"><span class="e">' + emoji + '</span><div>' + html + '</div></div>');
-    $('#toasts').appendChild(t);
+    var box = $('#toasts');
+    while (box.children.length >= 2) box.removeChild(box.firstChild);
+    box.appendChild(t);
     setTimeout(function () { t.classList.add('out'); }, 3600);
     setTimeout(function () { t.remove(); }, 4200);
   }
@@ -231,7 +258,14 @@
     ['gardener', '🔁', 'Memory Gardener', 'Review 50 cards', function () { return state.counters.reviews >= 50; }],
     ['century', '💥', 'Century', 'Earn 100 XP', function () { return state.xp >= 100; }],
     ['pondit', '🌟', 'Pôndit (পণ্ডিত)', 'Earn 500 XP', function () { return state.xp >= 500; }],
-    ['fire', '🔥', 'Week of Fire', 'Reach a 7-day streak', function () { return state.streak >= 7; }]
+    ['fire', '🔥', 'Week of Fire', 'Reach a 7-day streak', function () { return state.streak >= 7; }],
+    ['zoomies', '🎾', 'Zoomies', 'Get 8 answers right in a row (Momo is doing laps)', function () { return state.pup.bestRun >= 8; }],
+    ['earlybird', '🌅', 'Early Bird', 'Practice before 8 am (Penny has filed a complaint)', function () { return state.pup.early; }],
+    ['bhatghum', '😴', 'ভাতঘুম Approved', 'Practice after 10 pm (Penny calls this pre-nap study)', function () { return state.pup.late; }],
+    ['ontime', '🔔', 'ঠিক সময়ে Right On Time', 'Practice at the same hour on 3 different days (Hank is moved)', function () {
+      return Object.keys(state.pup.hours).some(function (h) { return state.pup.hours[h].length >= 3; });
+    }],
+    ['woods', '🌲', 'Back From the Woods', 'Come back after 3+ days away (Hank went too; he is muddier)', function () { return state.pup.cameBack; }]
   ];
   var checkingAch = false;
   function checkAchievements() {
@@ -327,11 +361,17 @@
   }
   var PLACEHOLDER = { momo: '🐕', penny: '🦊', hank: '🐶', pack: '🐕🦊', wrestle: '💨', squirrel: '🐿️' };
   // dog(pose, size): SVG from MASCOTS if available, otherwise a placeholder emoji.
+  // Hank's mom: the name Maggie gave her own mother in the Family tree (kept on this device only).
+  function momName() {
+    var m = state.family.find(function (p) { return p.relationId === 'her-mother' && p.name; });
+    return m ? m.name : null;
+  }
   function dog(pose, size) {
     size = size || 90;
     var fn = window.MASCOTS && window.MASCOTS[pose];
     if (typeof fn === 'function') {
-      var svg = fn(size);
+      var svg = fn(size), mn = momName();
+      if (mn && (pose === 'hankMom' || pose === 'hankSchedule')) svg = svg.replace('>Mom</text>', '>' + esc(mn) + '</text>').replace('8:00 mom?', '8:00 ' + esc(mn.toLowerCase()) + '?');
       if (reduceMotion && reduceMotion.matches) svg = stripAnimation(svg);
       return '<span class="mascot" data-pose="' + esc(pose) + '">' + svg + '</span>';
     }
@@ -342,7 +382,191 @@
     return '<div class="host"><div class="host-dog">' + dog(pose, 88) + '</div><div class="bubble ' + (extraClass || '') + '"><p>' + html + '</p></div></div>';
   }
   // Wrap Bengali runs in plain strings so they get the Bengali font.
+  /* Pup personality helpers (data-pups.js) */
+  function PUPS() { return window.DATA_PUPS || { momo: { lines: [''], scenes: [], run: {} }, penny: { lines: [''], scenes: [], morning: [''] }, hank: { lines: [''], scenes: [], woods: [''] } }; }
+  function fill(tpl, vars) {
+    vars = vars || {};
+    if (vars.mom == null) vars.mom = momName() || 'Mom';
+    return String(tpl).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
+  }
+  function fmtTime(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    return ((h + 11) % 12 + 1) + ':' + pad(m) + (h < 12 ? ' am' : ' pm');
+  }
+  function fmtHour(h) { return ((h + 11) % 12 + 1) + (h < 12 ? ' am' : ' pm'); }
+  // The hour of day the user has practiced on the most distinct days (at least 2), or null.
+  function usualHour() {
+    var best = null, n = 1;
+    Object.keys(state.pup.hours).forEach(function (h) { if (state.pup.hours[h].length > n) { n = state.pup.hours[h].length; best = +h; } });
+    return best;
+  }
+  function recordStudyTime() {
+    var now = new Date(), h = now.getHours(), k = dateKey(now), list = state.pup.hours[h] || [];
+    if (list.indexOf(k) < 0) list.push(k);
+    state.pup.hours[h] = list.slice(-10);
+    if (h >= 4 && h < 8) state.pup.early = true;
+    if (h >= 22 || h < 4) state.pup.late = true;
+  }
+  // Days since the last active day, measured at page load (before today's activity updates it).
+  var awayDays = (function () {
+    if (!state.lastActive) return 0;
+    var p = state.lastActive.split('-'), last = new Date(+p[0], +p[1] - 1, +p[2]);
+    return Math.round((new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - last) / 86400000);
+  })();
+  if (awayDays >= 3) state.pup.cameBack = true;
+
+  // The greeting bubble on Home: welcome back > due words > morning Penny > Hank's schedule.
+  function homeGreeting(due, learned) {
+    var P = PUPS(), now = new Date(), h = now.getHours();
+    if (awayDays >= 3) return hostBubble('hankMuddy', bnify(fill(pick(P.hank.woods), { days: awayDays })), 'hank');
+    if (due > 0) return hostBubble('hankBell', 'Hank, keeper of the schedule, reports you are ' + plural(due, 'word') + ' behind on review. He has rung the bell. He will ring it again. The schedule is not a suggestion.', 'hank');
+    if (h >= 5 && h < 10) return hostBubble('pennyNap', bnify(pick(P.penny.morning)));
+    var uh = usualHour(), studiedToday = !!state.activity[dateKey()];
+    if (uh != null && h === uh) return hostBubble('hankWise', bnify(fill(P.hank.onTime, { time: fmtTime(now) })), 'hank');
+    if (uh != null && !studiedToday && h > uh && h - uh <= 3) {
+      var mins = (h - uh) * 60 + now.getMinutes();
+      return hostBubble('hankWise', bnify(fill(P.hank.late, { usual: fmtHour(uh), time: fmtTime(now), mins: mins })), 'hank');
+    }
+    if (learned > 0) return hostBubble('hankWise', 'Hank confirms you are fully on schedule. He is quietly disappointed to have nothing to report.', 'hank');
+    return '';
+  }
+  // Pup Corner: tap a dog for one of their scenes and a joke.
+  function pupCorner() {
+    var P = PUPS(), h = new Date().getHours();
+    var first = (h >= 5 && h < 10) ? ['penny', 'pennySlowMorning'] : (usualHour() === h ? ['hank', 'hankSchedule'] : null);
+    return '<div class="card pup-corner" id="pup-corner"><div class="section-head"><h2>🐾 Pup Corner</h2><span class="small muted">Tap a dog</span></div>' +
+      '<div class="pup-picks">' + ['momo', 'penny', 'hank'].map(function (k) {
+        return '<button type="button" class="pup-pick" data-pup="' + k + '" aria-label="' + esc(P[k].name) + '">' + dog(P[k].poses[0], 72) + '<span><b>' + esc(P[k].name) + '</b><small>' + esc(P[k].role) + '</small></span></button>';
+      }).join('') + '</div><div class="pup-stage" data-stage data-first="' + (first ? first.join(':') : '') + '"></div></div>';
+  }
+  function showPup(stage, who, sceneName) {
+    var P = PUPS()[who];
+    var opts = P.scenes.filter(function (sc) { return sc[0] !== stage.getAttribute('data-scene'); });
+    var sc = (sceneName && P.scenes.find(function (x) { return x[0] === sceneName; })) || pick(opts.length ? opts : P.scenes);
+    stage.setAttribute('data-scene', sc[0]);
+    var line = fill(Math.random() < 0.5 ? sc[1] : pick(P.lines));
+    stage.innerHTML = '<div class="scene">' + dog(sc[0], 440) + '</div><p class="caption">' + bnify(line) + '</p>';
+    $all('.pup-pick', stage.parentNode).forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pup') === who); });
+  }
+  function bindPupCorner(root) {
+    var stage = $('[data-stage]', root);
+    if (!stage) return;
+    var f = stage.getAttribute('data-first');
+    if (f) showPup(stage, f.split(':')[0], f.split(':')[1]); else showPup(stage, pick(['momo', 'penny', 'hank']));
+    $('.pup-picks', root).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pup]');
+      if (b) showPup(stage, b.getAttribute('data-pup'));
+    });
+  }
+
   function bnify(text) { return esc(text).replace(/([ঀ-৿][ঀ-৿\s,.!?।]*[ঀ-৿!?।]|[ঀ-৿])/g, '<span class="bn">$1</span>'); }
+
+
+  /* =====================================================================
+   * 8b. GUIDED TOUR (first run; replay from Stats or the More sheet)
+   * ===================================================================== */
+  var TOUR = [
+    { pose: 'momoHappy', title: 'নমস্কার! Welcome to ভাষা বন্ধু', text: 'I\'m Momo, head of athletics. Penny, Hank and I will show you around. It takes a minute. I could do it in ten seconds, but Penny walks slower.' },
+    { sel: '#brand', pose: 'pennyWise', title: 'The logo is the way home', text: 'Bengali and English, woven together, like this whole project. Tap it from anywhere to come back here.' },
+    { sel: '#nav [data-view="lessons"]', mob: '#tabbar [data-tab="lessons"]', pose: 'momoBall', title: 'Lessons', text: 'Ten short units, from নমস্কার (nômôshkar) to the menu decoder. Every word has a <b>nerd</b> button with its etymology, cognates and grammar. Practice earns XP, and streaks make me do laps.' },
+    { sel: '#nav [data-view="script"]', mob: '#tabbar [data-tab="more"]', pose: 'pennyWise', title: 'Script School', text: 'Every letter, vowel sign and conjunct, with romanization. On a phone it lives under <b>More</b>, next to the Grammar Atlas, Word Roots, Culture, Family and Stats.' },
+    { sel: '#nav [data-view="review"]', mob: '#tabbar [data-tab="review"]', pose: 'hankBell', title: 'Review: Hank\'s department', text: 'Words you learn come back just before you would forget them. When some are due, I ring the bell. I will keep ringing it. The schedule is not a suggestion.' },
+    { sel: '#nav [data-view="lab"]', mob: '#tabbar [data-tab="lab"]', pose: 'hankWise', title: 'The Lab', text: 'My verb conjugator (16 verbs, every tense), a conjunct trainer and listening drills. Precise. Orderly. Nobody gets muddy in the Lab.' },
+    { sel: '.badges', pose: 'pennyHappy', title: 'Daily walks and XP', text: '🐾 counts the days in a row you study; ✨ is your XP. Achievements pile up in Stats, where I guard them. They are mine now. You may visit them.' },
+    { sel: '#pup-corner', pose: 'momoHappy', title: 'The Pup Corner', text: 'Tap any of us for a scene and a joke. Usually Penny is napping, Hank is in the woods and I have the ball.' },
+    { sel: '#nav [data-view="family"]', mob: '#tabbar [data-tab="more"]', pose: 'pennyWise', title: 'Your family, in Bengali', text: 'Add the real people in both families and the tree tells you what to call each of them, then quizzes you. Names you type stay on this device only.' },
+    { pose: 'hankWise', title: 'That\'s the tour', text: 'Start with <b>Lessons → Greetings</b>, or tap a dog. To install on iPhone: open in Safari → <b>Share</b> → <b>Add to Home Screen</b>. You can replay this tour from Stats or More. Hank has logged it.', last: true }
+  ];
+  var tourState = null;
+  function isPhone() { return window.matchMedia && window.matchMedia('(max-width: 720px)').matches; }
+  function tourTarget(step) {
+    var sel = isPhone() && step.mob ? step.mob : step.sel;
+    if (!sel) return null;
+    var t = $(sel);
+    if (!t) return null;
+    var r = t.getBoundingClientRect();
+    return r.width && r.height ? t : null;
+  }
+  function startTour() {
+    endTour(true);
+    closeSheet();
+    if (current.view !== 'home') go('home');
+    tourState = { i: 0 };
+    var spot = el('<div class="tour-spot" aria-hidden="true"></div>');
+    var card = el('<div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title"></div>');
+    var shield = el('<div class="tour-shield"></div>');
+    document.body.appendChild(shield); document.body.appendChild(spot); document.body.appendChild(card);
+    tourState.spot = spot; tourState.card = card; tourState.shield = shield;
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('[data-tnext]')) tourGo(tourState.i + 1);
+      else if (e.target.closest('[data-tback]')) tourGo(tourState.i - 1);
+      else if (e.target.closest('[data-tskip]')) endTour();
+    });
+    shield.addEventListener('click', function () { tourGo(tourState.i + 1); });
+    window.addEventListener('resize', placeTour);
+    window.addEventListener('scroll', placeTour, { passive: true });
+    document.addEventListener('keydown', tourKeys);
+    tourGo(0);
+  }
+  function tourKeys(e) {
+    if (!tourState) return;
+    if (e.key === 'Escape') endTour();
+    else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); tourGo(tourState.i + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); tourGo(tourState.i - 1); }
+  }
+  function tourGo(i) {
+    if (!tourState) return;
+    if (i >= TOUR.length) return endTour();
+    if (i < 0) i = 0;
+    tourState.i = i;
+    var step = TOUR[i], card = tourState.card;
+    card.innerHTML = '<div class="tour-dog">' + dog(step.pose, 76) + '</div><div class="tour-body"><p class="tour-count">' + (i + 1) + ' of ' + TOUR.length + '</p>' +
+      '<h3 id="tour-title">' + bnify(step.title).replace(/&lt;(\/?b)&gt;/g, '<$1>') + '</h3><p>' + bnify(step.text).replace(/&lt;(\/?b)&gt;/g, '<$1>') + '</p>' +
+      '<div class="tour-actions">' + (step.last ? '' : '<button type="button" class="link-btn" data-tskip>Skip tour</button>') +
+      '<span class="tour-dots">' + TOUR.map(function (s, k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') + '</span>' +
+      (i ? '<button type="button" class="btn secondary" data-tback>Back</button>' : '') +
+      '<button type="button" class="btn" data-tnext>' + (step.last ? 'Let\'s go!' : 'Next') + '</button></div></div>';
+    var t = tourTarget(step);
+    if (t && !(isPhone() && t.closest('#tabbar'))) {
+      var r = t.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > window.innerHeight - 200) t.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+    placeTour();
+    var n = $('[data-tnext]', card); if (n) n.focus({ preventScroll: true });
+  }
+  function placeTour() {
+    if (!tourState) return;
+    var step = TOUR[tourState.i], t = tourTarget(step), spot = tourState.spot, card = tourState.card;
+    var vw = window.innerWidth, vh = window.innerHeight, pad = 6;
+    card.style.left = card.style.top = card.style.bottom = '';
+    card.classList.remove('centered');
+    if (!t) {
+      spot.classList.add('none');
+      card.classList.add('centered');
+      return;
+    }
+    var r = t.getBoundingClientRect();
+    spot.classList.remove('none');
+    spot.style.left = (r.left - pad) + 'px'; spot.style.top = (r.top - pad) + 'px';
+    spot.style.width = (r.width + pad * 2) + 'px'; spot.style.height = (r.height + pad * 2) + 'px';
+    var cw = Math.min(380, vw - 24), ch = card.offsetHeight;
+    var left = Math.max(12, Math.min(vw - cw - 12, r.left + r.width / 2 - cw / 2));
+    var below = r.bottom + 14, above = r.top - 14 - ch;
+    var top = (below + ch < vh - 8) ? below : (above > 8 ? above : Math.max(8, (vh - ch) / 2));
+    card.style.left = left + 'px'; card.style.top = top + 'px';
+  }
+  function endTour(silent) {
+    if (!tourState) return;
+    ['spot', 'card', 'shield'].forEach(function (k) { if (tourState[k]) tourState[k].remove(); });
+    window.removeEventListener('resize', placeTour);
+    window.removeEventListener('scroll', placeTour);
+    document.removeEventListener('keydown', tourKeys);
+    tourState = null;
+    if (!silent && !state.tour.done) { state.tour.done = true; save(); }
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-tour-start]')) { e.preventDefault(); startTour(); }
+  });
 
   /* =====================================================================
    * 8. VIEWS
@@ -518,7 +742,7 @@
   views.practice = function (root, id) {
     var u = unitById(id);
     if (!u) return go('lessons');
-    var ex = buildSession(u), pos = 0, right = 0, answered = false;
+    var ex = buildSession(u), pos = 0, right = 0, answered = false, run = 0;
     root.innerHTML = '<div class="practice"><div class="row" style="justify-content:space-between;margin-bottom:8px"><button type="button" class="link-btn" data-quit>✕ Quit</button><span class="small muted">' + u.emoji + ' ' + esc(u.title) + '</span></div>' +
       '<div class="progress"><span style="width:0"></span></div><div class="card" id="ex"></div></div>';
     var box = $('#ex', root), bar = $('.progress span', root);
@@ -558,13 +782,16 @@
     function finishAnswer(correct, correctHtml, note) {
       answered = true;
       var e = ex[pos];
-      if (correct) { right++; addXP(5); } else { touchStreak(); }
+      if (correct) { right++; run++; addXP(5); } else { run = 0; touchStreak(); }
+      buzz(correct ? 12 : [30, 40, 30]);
+      if (run > state.pup.bestRun) state.pup.bestRun = run;
+      var cheer = correct && PUPS().momo.run[run];
       if (e.wi != null) gradeSRS(srsKey(u.id, e.wi), correct);
       if (correct && e.type === 'typed') state.counters.typedCorrect++;
       save();
       var happy = pick(['momoHappy', 'pennyHappy']);
-      $('[data-fb]', box).innerHTML = '<div class="feedback ' + (correct ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(correct ? happy : 'momoSeal', 64) + '</div><div class="fb-text">' +
-        (correct ? '<b>' + pick(['Correct!', 'ঠিক! Correct!', 'Excellent!', 'খুব ভালো!', 'Nailed it.']) + '</b> +5 XP' :
+      $('[data-fb]', box).innerHTML = '<div class="feedback ' + (correct ? 'good' : 'bad') + (cheer ? ' cheer' : '') + '"><div class="fb-dog">' + dog(cheer ? 'momoBall' : correct ? happy : 'momoSeal', 64) + '</div><div class="fb-text">' +
+        (correct ? '<b>' + pick(['Correct!', 'ঠিক! Correct!', 'Excellent!', 'খুব ভালো!', 'Nailed it.']) + '</b> +5 XP' + (cheer ? '<p class="small" style="margin:6px 0 0">' + bnify(cheer) + '</p>' : '') :
           '<b>Not quite.</b> ' + correctHtml + (note ? '<p class="small" style="margin:6px 0 0">' + bnify(note) + '</p>' : '')) +
         '</div><button type="button" class="btn" data-next>Continue →</button></div>';
       $('[data-next]', box).focus();
@@ -632,6 +859,7 @@
     function finish() {
       var pct = Math.round(100 * right / ex.length);
       addXP(10);
+      recordStudyTime();
       state.counters.practices++;
       state.practicedUnits[u.id] = (state.practicedUnits[u.id] || 0) + 1;
       var L = state.lessons[u.id] || {};
@@ -671,17 +899,17 @@
       }).join('') + '</div>' +
       '<p class="cognates"><b>Cognates:</b> ' + c.cognates.map(esc).join(', ') + '</p><p class="small">' + bnify(c.note) + '</p></div>';
   }
+  function heroWordmark() {
+    var wm = $('#brand .wordmark');
+    if (!wm) return 'ভাষা বন্ধু';
+    return wm.outerHTML;
+  }
   views.home = function (root) {
     var due = dueKeys().length, learned = learnedKeys().length;
     var R = window.DATA_ROOTS, wotd = R.cards[((dayNumber() % R.cards.length) + R.cards.length) % R.cards.length];
-    var hank = '';
-    if (due > 0) {
-      hank = hostBubble('hankBell', 'Hank, keeper of the schedule, reports you are ' + plural(due, 'word') + ' behind on review. He has rung the bell. He will ring it again. The schedule is not a suggestion.', 'hank');
-    } else if (learned > 0) {
-      hank = hostBubble('hankWise', 'Hank confirms you are fully on schedule. He is quietly disappointed to have nothing to report.', 'hank');
-    }
+    var hank = homeGreeting(due, learned);
     root.innerHTML =
-      '<section class="card hero"><h1 class="hero-title">ভাষা বন্ধু</h1><h2>Bengali for the grammar-curious</h2>' +
+      '<section class="card hero"><h1 class="hero-title">' + heroWordmark() + '</h1><h2>Bengali for the grammar-curious</h2>' +
       '<div class="hero-dogs">' + dog('momoHappy', 130) + dog('pennyWise', 130) + '</div>' +
       '<p class="caption">Your guides: <span class="bn">মোমো</span> Momo (enthusiasm) &amp; <span class="bn">পেনি</span> Penny (wisdom)</p>' +
       '<p class="pitch">Learn Kolkata Bengali the way a linguist would want to: real script from day one, every word paired with romanization and meaning, and a <b>nerd panel</b> behind every word for the morphology, etymology, cognates and culture. Ten short units, a verb lab, a grammar atlas and a family tree — supervised by three dogs.</p>' +
@@ -692,7 +920,8 @@
       '<div class="grid">' + SECTIONS.map(function (s) {
         return '<button type="button" class="card section-card" data-go="' + s[0] + '"><span class="emoji">' + s[1] + '</span><h3>' + s[2] + '</h3><p>' + bnify(s[3]) + '</p></button>';
       }).join('') + '</div>' +
-      '<div class="card scene-card" style="margin-top:18px">' + dog('packChase', 560) + '<p class="caption">The pack, in perpetual pursuit. Study hard; they\'re setting the pace.</p></div>';
+      pupCorner();
+    bindPupCorner(root);
     root.addEventListener('click', function (e) {
       var g = e.target.closest('[data-go]');
       if (g) go(g.getAttribute('data-go'));
@@ -1026,7 +1255,8 @@
           '<div class="hint">tap or press Space to flip</div></div><div class="face back"><div class="big-en">' + esc(w.gloss) + '</div><div class="big-bn" style="font-size:1.9rem">' + esc(w.bn) + '</div><div><i>' + esc(w.roman) + '</i> ' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
           '<p class="small muted" style="margin-top:8px">' + bnify(backNote(w)) + '</p></div></button></div>' +
           '<div class="row" style="justify-content:center"><button type="button" class="btn secondary" data-again disabled>↺ Again</button><button type="button" class="btn teal" data-got disabled>✓ Got it</button></div>' +
-          '<p class="center small muted" style="margin-top:8px"><kbd>Space</kbd> flip · <kbd>←</kbd> again · <kbd>→</kbd> got it</p>';
+          '<p class="center small muted keys-hint" style="margin-top:8px"><kbd>Space</kbd> flip · <kbd>←</kbd> again · <kbd>→</kbd> got it</p>' +
+          '<p class="center small muted touch-hint" style="margin-top:8px">Tap to flip · swipe → got it · swipe ← again</p>';
       }
       function flip() {
         var f = $('.flashcard', body);
@@ -1067,6 +1297,20 @@
         else if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
       }
       document.addEventListener('keydown', keys);
+      // Phones: swipe a flipped card right for "got it", left for "again".
+      var sx = null, sy = null;
+      body.ontouchstart = function (e) { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } };
+      body.ontouchend = function (e) {
+        if (sx == null || !$('.flashcard', body)) return;
+        var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+        sx = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (!flipped) { flip(); return; }
+          var f = $('.flashcard', body);
+          f.classList.add(dx > 0 ? 'swipe-right' : 'swipe-left');
+          setTimeout(function () { answer(dx > 0); }, 160);
+        }
+      };
       body.onclick = function (e) {
         if (e.target.closest('[data-say]')) return;
         if (e.target.closest('.flashcard')) { flip(); return; }
@@ -1085,6 +1329,7 @@
     mode = mode === 'quiz' ? 'quiz' : 'tree';
     root.innerHTML = '<div class="section-head"><h1>Family</h1></div>' +
       hostBubble('pennyWise', 'Penny advises: in a Bengali family you address elders by relationship, not by name. Add the real people in your life and the tree will tell you what to call them.') +
+      (state.family.some(function (p) { return p.relationId === 'her-mother'; }) ? hostBubble('hankWise', bnify(fill(PUPS().hank.mom)), 'hank') : '') +
       '<div class="pills"><button type="button" class="pill' + (mode === 'tree' ? ' active' : '') + '" data-fmode="tree">🌳 Family tree</button><button type="button" class="pill' + (mode === 'quiz' ? ' active' : '') + '" data-fmode="quiz">❓ Quiz me</button></div><div id="fbody"></div>';
     root.addEventListener('click', function (e) {
       var b = e.target.closest('[data-fmode]');
@@ -1213,7 +1458,7 @@
         var p = unitProgress(u), pct = Math.round(100 * p.learned / p.total);
         return '<div class="mastery-row"><span>' + u.emoji + ' ' + esc(u.title) + '</span><div class="bar" title="' + p.learned + ' learned, ' + p.mastered + ' mastered of ' + p.total + '"><span style="width:' + pct + '%"></span></div><span class="small">' + pct + '%</span></div>';
       }).join('') + '</div>' +
-      '<div class="card"><h2>Achievements</h2><div class="ach-grid">' + ACHIEVEMENTS.map(function (a) {
+      '<div class="card"><div class="section-head"><h2>Achievements</h2><button type="button" class="btn secondary" data-tour-start>🐾 Replay the tour</button></div>' + (state.achievements.length ? '<p class="small muted">' + bnify(fill(PUPS().penny.guarding, { n: plural(state.achievements.length, 'achievement') })) + '</p>' : '') + '<div class="ach-grid">' + ACHIEVEMENTS.map(function (a) {
         var got = state.achievements.indexOf(a[0]) >= 0;
         return '<div class="ach' + (got ? '' : ' locked') + '" title="' + (got ? 'Unlocked' : 'Locked') + '"><span class="e">' + a[1] + '</span><div><div class="n">' + bnify(a[2]) + '</div><div class="c">' + esc(a[3]) + '</div></div></div>';
       }).join('') + '</div></div>' +
@@ -1257,7 +1502,22 @@
   });
   $('#brand').addEventListener('click', function () { go('home'); });
   updateBadges();
+  $('#tabbar').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab]');
+    if (!b) return;
+    var t = b.getAttribute('data-tab');
+    if (t === 'more') { if ($('#more-sheet').hidden) openSheet(); else closeSheet(); } else go(t);
+  });
+  $('#more-sheet').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-more]');
+    if (b) go(b.getAttribute('data-more'));
+  });
+  $('#sheet-backdrop').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
   routeFromHash();
+  if (!state.tour.done && !/[?&]notour\b/.test(location.search)) {
+    setTimeout(function () { if (!state.tour.done && !tourState) startTour(); }, 700);
+  }
 
   window.BB = { go: go, get state() { return state; } };
 })();
