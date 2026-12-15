@@ -84,13 +84,13 @@ name to `M.poses` or `M.scenes`, and it appears in the gallery.
   `data-tour-start` replays it.
 - Pup logic: `homeGreeting()` (away ≥3 days → muddy Hank; due words → Hank's bell; morning → Penny; usual study hour → Hank),
   `pupCorner()`, Momo's streak commentary in practice, and five pup achievements. Study hours are kept in `state.pup.hours`.
-- The header wordmark is inline SVG in `index.html`. The English is drawn over the Bengali, then the Bengali is redrawn through a
-  clip path, which puts it back on top at the two া strokes and the ু tail. That is the weave.
+- The header wordmark is inline SVG in `index.html`: ভাষা বন্ধু on top, "Bhasha Bondhu" below with clear space (no overlap),
+  underlined by a mustard stroke. The hero reuses the same SVG.
 
 ## Service worker
 
 `sw.js` precaches the app files under a versioned cache (`VERSION`). App files are **network-first**
-(updates land immediately when online) and fonts are **cache-first**. **Bump `VERSION` on every release** (currently `bb-v2`), and add new files to `APP_FILES`.
+(updates land immediately when online) and fonts are **cache-first**. **Bump `VERSION` on every release** (currently `bb-v3`), and add new files to `APP_FILES`.
 
 ## Checking a change
 

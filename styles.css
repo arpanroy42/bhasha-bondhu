@@ -431,9 +431,8 @@ select {
 
 /* ---------- wordmark ---------- */
 .brand { padding: 0; }
-.wordmark { display: block; width: 150px; height: auto; overflow: visible; }
-.wordmark .wm-en { stroke: var(--wm-halo, #faf6ef); }
-.hero-title .wordmark { width: min(380px, 80%); margin: 0 auto; --wm-halo: #fffefb; }
+.wordmark { display: block; width: 128px; height: auto; overflow: visible; }
+.hero-title .wordmark { width: min(340px, 76%); margin: 0 auto; }
 .hero-title { line-height: 1; }
 
 /* ---------- Pup Corner ---------- */
@@ -469,7 +468,7 @@ button, .btn, .choice, .chip, .pill, a { touch-action: manipulation; -webkit-tap
 @media (max-width: 720px) {
   .nav { display: none; }
   .topbar-inner { padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; flex-wrap: nowrap; }
-  .wordmark { width: 118px; }
+  .wordmark { width: 96px; }
   .badge { padding: 3px 8px; font-size: .8rem; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   body.focus-mode { padding-bottom: env(safe-area-inset-bottom, 0px); }

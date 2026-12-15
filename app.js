@@ -902,7 +902,7 @@
   function heroWordmark() {
     var wm = $('#brand .wordmark');
     if (!wm) return 'ভাষা বন্ধু';
-    return wm.outerHTML.replace(/wm-clip/g, 'wm-clip-hero');
+    return wm.outerHTML;
   }
   views.home = function (root) {
     var due = dueKeys().length, learned = learnedKeys().length;
