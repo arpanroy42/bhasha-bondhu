@@ -442,14 +442,14 @@ plus a cultural tip).
 🐾 Pack Leader — practice Animals unit ("you now outrank the dogs, grammatically") ·
 🌦️ Six-Season Forecaster — practice Outdoors · 🍝 Menu Decoder — practice Menu decoder ·
 🎬 Showrunner — finish 10 review episodes · 🌳 Kinship Cartographer — add 8 people to the
-family tree · 💍 In-Law Whisperer — 20 family-quiz answers right · 👣 প্রথম পদক্ষেপ First
+family tree · 👨‍👩‍👧 In-Law Whisperer — 20 family-quiz answers right · 👣 প্রথম পদক্ষেপ First
 Steps — first practice session · 📚 Regular Student — 5 practice sessions · 🎩 Thou
 Historian — practice Pronouns · 🐟 Fish Deboner — practice Food · ❤️ Sweet Talker —
 practice Love · 💍 Polyglot-in-Law — practice every unit · 🔤 Abugida Explorer — visit
 Script School · 🌳 Licensed Etymologist — visit Word Roots · ⚙️ Conjugation Machine — use
 the conjugator · 👂 Golden Ear — 10 minimal pairs right · 🧱 Conjunct Cruncher — 10
 conjuncts right · ⌨️ Steady Scribe — 10 typed answers right · 🔁 Memory Gardener — review
-50 cards · ✨ Century — 100 XP · 🌟 Pôndit (পণ্ডিত) — 500 XP · 🔥 Week of Fire — 7-day streak.
+50 cards · 💥 Century — 100 XP · 🌟 Pôndit (পণ্ডিত) — 500 XP · 🔥 Week of Fire — 7-day streak.
 
 ## 10. STATE, SRS, XP, STREAK
 

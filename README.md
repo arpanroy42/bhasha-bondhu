@@ -1,0 +1,58 @@
+# ভাষা বন্ধু · Bhasha Bondhu
+
+**Bengali for the grammar-curious.** Kolkata Bengali (cholito bhasha) for an English speaker who likes
+morphology, etymology and linguistic history, supervised by three dogs: **Momo** (enthusiasm),
+**Penny** (wisdom) and **Hank** (management).
+
+Live at **https://arpanroy42.github.io/bhasha-bondhu/** once GitHub Pages is switched on.
+
+## What's inside
+
+| Section | What it does |
+|---|---|
+| **Script School** | Every vowel, consonant, vowel sign (kar), conjunct and digit. Tap to hear. |
+| **Lessons** | 10 units, from greetings to the menu decoder. Each word has a *nerd panel* (morphology, etymology, cognates, usage, Bangladesh) and each sentence has an X-ray. Practice sessions mix multiple choice, typing, listening and sentence building. |
+| **Lab** | Hank's verb conjugator (16 verbs × 5 persons × 8 tenses), a conjunct trainer and minimal-pair listening. |
+| **Grammar Atlas** | 8 short articles on how Bengali actually works. |
+| **Word Roots** | Etymology chains from Proto-Indo-European to Portuguese loans. |
+| **Culture** | Kinship, adda, pujo, mishti, the wedding and more. |
+| **Family** | Build your Bengali family tree (his side, her side) and quiz yourself on kin terms. |
+| **Review** | Spaced repetition presented as a reality-TV series, plus free-flip cue cards. |
+| **Stats** | Streak, XP, heatmap, mastery per unit, 22 achievements, backup export/import. |
+
+## Using it
+
+- Open the site and press **Start learning**. Progress saves in the browser automatically,
+  with no account and nothing sent anywhere.
+- **Back up** from Stats → *Export progress* (a `.json` file). *Import* restores it on any device.
+- Everything works offline after the first visit.
+
+## Install on iPhone or iPad
+
+1. Open the site in **Safari**.
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. It now opens full-screen from the ভা icon, offline too.
+
+On Android/Chrome use **⋮ → Install app**. On a Mac with Chrome or Edge, use the install icon in the address bar.
+
+## Getting a Bengali voice (for the 🔊 buttons)
+
+Audio uses the device's built-in text-to-speech. Without a Bengali voice the speaker buttons
+are greyed out; everything else still works.
+
+- **iPhone / iPad:** Settings → Accessibility → Spoken Content → Voices → Bengali → download a voice, then reload.
+- **Mac:** System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → Bengali. Restart the browser.
+- **Android:** Settings → System → Languages → Text-to-speech → Google speech engine → Install voice data → Bengali (India).
+- **Windows:** Settings → Time & language → Speech → Add voices → Bengali.
+
+## Accessibility
+
+When the operating system's **Reduce motion** setting is on, every animation stops and the dogs sit still.
+
+## Publishing (GitHub Pages)
+
+Repository **Settings → Pages → Deploy from a branch → `main` / root**. No build step: the folder *is* the site.
+After changing any file, bump `VERSION` in `sw.js` so installed copies pick up the update.
+
+---
+Made with ভালোবাসা by অর্পণ for ম্যাগি. Language content should be reviewed by a native speaker (Arpan) before relying on it.

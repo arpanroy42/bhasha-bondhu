@@ -1,0 +1,16 @@
+{
+  "name": "Bhasha Bondhu · ভাষা বন্ধু",
+  "short_name": "Bhasha Bondhu",
+  "description": "Bengali for the grammar-curious, with Momo, Penny and Hank.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf6ef",
+  "theme_color": "#c1502e",
+  "lang": "en",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
