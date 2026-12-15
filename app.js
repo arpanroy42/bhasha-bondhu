@@ -102,8 +102,12 @@
     stopSpeech();
     app.innerHTML = '';
     window.scrollTo(0, 0);
+    // A fresh container per render so listeners never accumulate across views.
+    var root = document.createElement('div');
+    root.className = 'view view-' + current.view;
+    app.appendChild(root);
     try {
-      views[current.view](app, current.arg);
+      views[current.view](root, current.arg);
     } catch (e) {
       console.error(e);
       app.innerHTML = '<div class="card"><h2>Something went sideways</h2><p>Hank has been notified and is ringing the bell about it.</p></div>';
@@ -207,7 +211,35 @@
   function checkAchievements() { /* Phase 5 */ }
 
   /* =====================================================================
-   * 7. VIEWS
+   * 7. MASCOT HELPERS
+   * ===================================================================== */
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  function stripAnimation(svg) {
+    return svg.replace(/<animate(Transform|Motion)?\b[^>]*\/>/g, '')
+      .replace(/<animate(Transform|Motion)?\b[^>]*>[\s\S]*?<\/animate(Transform|Motion)?>/g, '')
+      .replace(/<set\b[^>]*\/>/g, '');
+  }
+  var PLACEHOLDER = { momo: '🐕', penny: '🦊', hank: '🐶', pack: '🐕🦊', wrestle: '💨', squirrel: '🐿️' };
+  // dog(pose, size): SVG from MASCOTS if available, otherwise a placeholder emoji.
+  function dog(pose, size) {
+    size = size || 90;
+    var fn = window.MASCOTS && window.MASCOTS[pose];
+    if (typeof fn === 'function') {
+      var svg = fn(size);
+      if (reduceMotion && reduceMotion.matches) svg = stripAnimation(svg);
+      return '<span class="mascot" data-pose="' + esc(pose) + '">' + svg + '</span>';
+    }
+    var who = /^momo/.test(pose) ? 'momo' : /^penny/.test(pose) ? 'penny' : /^hank/.test(pose) ? 'hank' : 'pack';
+    return '<span class="placeholder-dog" style="font-size:' + Math.round(size * 0.5) + 'px" title="' + esc(pose) + '">' + PLACEHOLDER[who] + '</span>';
+  }
+  function hostBubble(pose, html, extraClass) {
+    return '<div class="host"><div class="host-dog">' + dog(pose, 88) + '</div><div class="bubble ' + (extraClass || '') + '"><p>' + html + '</p></div></div>';
+  }
+  // Wrap Bengali runs in plain strings so they get the Bengali font.
+  function bnify(text) { return esc(text).replace(/([ঀ-৿][ঀ-৿\s,.!?।]*[ঀ-৿!?।]|[ঀ-৿])/g, '<span class="bn">$1</span>'); }
+
+  /* =====================================================================
+   * 8. VIEWS
    * ===================================================================== */
   function stub(title, text) {
     return function (root) {
@@ -218,12 +250,69 @@
   views.script = stub('Script School', 'Coming soon.');
   views.lessons = stub('Lessons', 'Coming soon.');
   views.lab = stub('The Lab', 'Coming soon.');
-  views.grammar = stub('Grammar Atlas', 'Coming soon.');
   views.roots = stub('Word Roots', 'Coming soon.');
-  views.culture = stub('Culture Corner', 'Coming soon.');
   views.family = stub('Family', 'Coming soon.');
   views.review = stub('Review', 'Coming soon.');
   views.stats = stub('Stats', 'Coming soon.');
+
+  /* ---------- Grammar Atlas ---------- */
+  views.grammar = function (root) {
+    var G = window.DATA_GRAMMAR;
+    root.innerHTML =
+      '<div class="section-head"><h1>Grammar Atlas</h1></div>' +
+      hostBubble('hankWise', bnify(pick(G.hankLines)), 'hank') +
+      '<div class="card article-list stack">' +
+      G.articles.map(function (a, i) {
+        return '<div class="item"><span class="num">' + (i + 1) + '</span><div><h3><button type="button" class="link-btn" data-article="' + a.id + '">' + esc(a.title) + '</button></h3><p class="muted small">' + bnify(a.blurb) + '</p></div></div>';
+      }).join('') + '</div>';
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-article]');
+      if (b) go('article', b.getAttribute('data-article'));
+    });
+  };
+  views.article = function (root, id) {
+    var G = window.DATA_GRAMMAR;
+    var i = G.articles.findIndex(function (a) { return a.id === id; });
+    if (i < 0) return go('grammar');
+    renderArticle(root, G.articles, i, 'article', '← Grammar Atlas', 'grammar');
+  };
+  function renderArticle(root, list, i, view, backLabel, backView) {
+    var a = list[i], prev = list[i - 1], next = list[i + 1];
+    root.innerHTML =
+      '<p><button type="button" class="link-btn" data-go="' + backView + '">' + backLabel + '</button></p>' +
+      '<article class="card article"><h1>' + (a.emoji ? a.emoji + ' ' : '') + esc(a.title) + '</h1>' + a.body + '</article>' +
+      '<div class="row" style="justify-content:space-between">' +
+      (prev ? '<button type="button" class="btn secondary small" data-art="' + prev.id + '">← ' + esc(prev.title) + '</button>' : '<span></span>') +
+      (next ? '<button type="button" class="btn secondary small" data-art="' + next.id + '">' + esc(next.title) + ' →</button>' : '') + '</div>';
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-art]');
+      if (b) go(view, b.getAttribute('data-art'));
+      var g = e.target.closest('[data-go]');
+      if (g) go(g.getAttribute('data-go'));
+    });
+  }
+
+  /* ---------- Culture Corner ---------- */
+  views.culture = function (root) {
+    var C = window.DATA_CULTURE;
+    root.innerHTML =
+      '<div class="section-head"><h1>Culture Corner</h1></div>' +
+      '<p class="muted">Seven field guides for an American marrying into a Kolkata family.</p>' +
+      '<div class="grid wide">' + C.articles.map(function (a) {
+        return '<button type="button" class="card section-card" data-carticle="' + a.id + '"><span class="emoji">' + a.emoji + '</span><h3>' + esc(a.title) + '</h3><p>' + bnify(a.blurb) + '</p></button>';
+      }).join('') + '</div>' +
+      '<div class="card scene-card">' + dog('neighborhoodWatch', 560) + '<p class="caption">' + bnify(C.sceneCaption) + '</p></div>';
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-carticle]');
+      if (b) go('culturearticle', b.getAttribute('data-carticle'));
+    });
+  };
+  views.culturearticle = function (root, id) {
+    var C = window.DATA_CULTURE;
+    var i = C.articles.findIndex(function (a) { return a.id === id; });
+    if (i < 0) return go('culture');
+    renderArticle(root, C.articles, i, 'culturearticle', '← Culture Corner', 'culture');
+  };
 
   /* =====================================================================
    * 8. BOOT
