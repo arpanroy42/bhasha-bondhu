@@ -211,6 +211,74 @@
   function checkAchievements() { /* Phase 5 */ }
 
   /* =====================================================================
+   * 6b. SRS (simplified SM-2)
+   * ===================================================================== */
+  var MIN = 60000, DAY = 86400000;
+  var LADDER = [10 * MIN, 1 * DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 70 * DAY];
+  function srsKey(unitId, idx) { return unitId + ':' + idx; }
+  function gradeSRS(key, correct) {
+    var c = state.srs[key] || { due: 0, interval: 0, streak: 0 };
+    if (correct) {
+      c.streak += 1;
+      var ms = LADDER[Math.min(c.streak, LADDER.length - 1)];
+      c.interval = ms / DAY;
+    } else {
+      c.streak = 0;
+      c.interval = LADDER[0] / DAY;
+    }
+    c.due = Date.now() + c.interval * DAY;
+    state.srs[key] = c;
+  }
+  function wordByKey(key) {
+    var p = key.split(':'), unit = unitById(p[0]), idx = +p[1];
+    if (!unit || !unit.vocab[idx]) return null;
+    return { key: key, unit: unit, idx: idx, word: unit.vocab[idx] };
+  }
+  function learnedKeys() { return Object.keys(state.srs).filter(function (k) { return wordByKey(k); }); }
+  function dueKeys() {
+    var now = Date.now();
+    return learnedKeys().filter(function (k) { return state.srs[k].due <= now; })
+      .sort(function (a, b) { return state.srs[a].due - state.srs[b].due; });
+  }
+  function units() { return window.DATA_LESSONS || []; }
+  function unitById(id) { return units().find(function (u) { return u.id === id; }); }
+  function unitProgress(u) {
+    var learned = 0, mastered = 0;
+    u.vocab.forEach(function (w, i) {
+      var c = state.srs[srsKey(u.id, i)];
+      if (c) { learned++; if (c.streak >= 3) mastered++; }
+    });
+    return { learned: learned, mastered: mastered, total: u.vocab.length };
+  }
+
+  /* Lenient romanization matching: case- and diacritic-insensitive, one typo allowed. */
+  function normRoman(s) {
+    return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/æ/g, 'a').replace(/[ṭṭ]/g, 't').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function lev(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) d[i] = [i];
+    for (j = 0; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    return d[m][n];
+  }
+  function romanMatches(input, target) {
+    var got = normRoman(input);
+    if (!got) return false;
+    var alts = String(target).split('/').map(function (t) { return t.replace(/[!?.,]/g, ''); });
+    // æ may be typed as a or e
+    alts = alts.concat(alts.map(function (t) { return t.replace(/æ/g, 'e'); }));
+    return alts.some(function (t) {
+      var want = normRoman(t);
+      if (got === want) return true;
+      return want.length > 3 && lev(got, want) <= 1;
+    });
+  }
+
+  /* =====================================================================
    * 7. MASCOT HELPERS
    * ===================================================================== */
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -248,7 +316,6 @@
   }
   views.home = stub('ভাষা বন্ধু', 'Bengali for the grammar-curious.');
   views.script = stub('Script School', 'Coming soon.');
-  views.lessons = stub('Lessons', 'Coming soon.');
   views.lab = stub('The Lab', 'Coming soon.');
   views.roots = stub('Word Roots', 'Coming soon.');
   views.family = stub('Family', 'Coming soon.');
@@ -314,8 +381,248 @@
     renderArticle(root, C.articles, i, 'culturearticle', '← Culture Corner', 'culture');
   };
 
+  /* ---------- Lessons ---------- */
+  views.lessons = function (root) {
+    root.innerHTML =
+      '<div class="section-head"><h1>Lessons</h1><span class="muted small">' + plural(learnedKeys().length, 'word') + ' learned</span></div>' +
+      '<div class="grid">' + units().map(function (u, i) {
+        var p = unitProgress(u), done = state.lessons[u.id] && state.lessons[u.id].completed;
+        var pct = Math.round(100 * p.learned / p.total);
+        return '<button type="button" class="card section-card unit-card" data-unit="' + u.id + '">' +
+          (done ? '<span class="done">✓ done</span>' : '') +
+          '<span class="emoji">' + u.emoji + '</span><h3>' + (i + 1) + '. ' + esc(u.title) + '</h3><p>' + esc(u.desc) + '</p>' +
+          '<div class="meter" title="' + p.learned + ' of ' + p.total + ' words learned"><span style="width:' + pct + '%"></span></div>' +
+          '<p class="small" style="margin-top:6px">' + p.learned + '/' + p.total + ' learned' + (p.mastered ? ' · ' + p.mastered + ' mastered' : '') + '</p></button>';
+      }).join('') + '</div>';
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-unit]');
+      if (b) go('unit', b.getAttribute('data-unit'));
+    });
+  };
+
+  var NERD_HEADINGS = [['morph', 'Morphology & grammar'], ['etym', 'Etymology'], ['cog', 'Cognates'], ['use', 'Usage & culture'], ['bd', '🇧🇩 Bangladesh']];
+  function nerdPanel(nerd) {
+    if (!nerd) return '';
+    return NERD_HEADINGS.filter(function (h) { return nerd[h[0]]; }).map(function (h) {
+      return '<h4>' + h[1] + '</h4><p>' + bnify(nerd[h[0]]) + '</p>';
+    }).join('');
+  }
+  function firstNerd(w) {
+    var n = w.nerd || {};
+    return n.morph || n.use || n.etym || '';
+  }
+  function xrayHtml(s) {
+    return '<div class="xray">' + s.x.map(function (m) {
+      return '<span class="xray-word"><span class="w">' + esc(m[0]) + '</span><span class="m">' + esc(m[1]) + '</span><span class="g">' + esc(m[2]) + '</span></span>';
+    }).join('') + '</div>';
+  }
+
+  views.unit = function (root, id) {
+    var u = unitById(id);
+    if (!u) return go('lessons');
+    var idx = units().indexOf(u);
+    root.innerHTML =
+      '<p><button type="button" class="link-btn" data-go="lessons">← All lessons</button></p>' +
+      '<div class="section-head"><h1>' + u.emoji + ' ' + esc(u.title) + '</h1><button type="button" class="btn" data-practice>Practice this unit</button></div>' +
+      hostBubble(u.host.dog, bnify(u.host.text)) +
+      '<div class="card"><h2>Words</h2>' + u.vocab.map(function (w, i) {
+        var learned = !!state.srs[srsKey(u.id, i)];
+        return '<div class="vocab-row"><div class="vocab-bn">' + esc(w.bn) + '</div>' +
+          '<div class="vocab-meta"><span class="roman">' + esc(w.roman) + '</span> · <span class="gloss">' + esc(w.gloss) + '</span>' + (learned ? ' <span class="small muted" title="In your review deck">⭐</span>' : '') + '</div>' +
+          '<div class="vocab-actions">' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play ' + w.roman) +
+          (w.nerd ? '<button type="button" class="nerd-toggle" aria-expanded="false" data-nerd="' + i + '">nerd</button>' : '') + '</div>' +
+          '<div class="nerd-panel hidden" id="nerd-' + i + '">' + nerdPanel(w.nerd) + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="card"><h2>Example sentences</h2>' + u.sentences.map(function (s, i) {
+        return '<div class="sentence"><div class="row"><span class="bnline">' + esc(s.bn.join(' ')) + '</span>' + speakBtn(s.bn.join(' '), 'Play sentence') +
+          '<button type="button" class="nerd-toggle" aria-expanded="false" data-xray="' + i + '">Sentence X-ray</button></div>' +
+          '<div class="small"><i>' + esc(s.roman) + '</i> — ' + esc(s.gloss) + '</div>' +
+          '<div class="hidden" id="xray-' + i + '">' + xrayHtml(s) + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="capsule card"><h3>' + esc(u.nerdCapsule.title) + '</h3><div class="article">' + u.nerdCapsule.body + '</div></div>' +
+      '<div class="row" style="justify-content:space-between">' +
+      (idx > 0 ? '<button type="button" class="btn secondary small" data-unitnav="' + units()[idx - 1].id + '">← ' + esc(units()[idx - 1].title) + '</button>' : '<span></span>') +
+      '<button type="button" class="btn" data-practice>Practice this unit</button>' +
+      (idx < units().length - 1 ? '<button type="button" class="btn secondary small" data-unitnav="' + units()[idx + 1].id + '">' + esc(units()[idx + 1].title) + ' →</button>' : '<span></span>') + '</div>';
+    root.addEventListener('click', function (e) {
+      var t = e.target;
+      var n = t.closest('[data-nerd]'), x = t.closest('[data-xray]');
+      if (n || x) {
+        var panel = $(n ? '#nerd-' + n.getAttribute('data-nerd') : '#xray-' + x.getAttribute('data-xray'), root);
+        var open = panel.classList.toggle('hidden') === false;
+        (n || x).setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      if (t.closest('[data-practice]')) go('practice', u.id);
+      var un = t.closest('[data-unitnav]');
+      if (un) go('unit', un.getAttribute('data-unitnav'));
+      if (t.closest('[data-go]')) go(t.closest('[data-go]').getAttribute('data-go'));
+    });
+  };
+
+  /* ---------- Practice session ---------- */
+  function buildSession(u) {
+    var types = ['mcBnEn', 'mcEnBn', 'typed'];
+    if (hasVoice()) types.push('listen');
+    var count = Math.max(8, Math.min(12, u.vocab.length));
+    var nBuilders = Math.min(u.sentences.length, 2);
+    var wordIdx = shuffle(u.vocab.map(function (_, i) { return i; }));
+    var ex = [];
+    for (var i = 0; ex.length < count - nBuilders; i++) {
+      var wi = wordIdx[i % wordIdx.length];
+      ex.push({ type: types[i % types.length], wi: wi });
+    }
+    ex = shuffle(ex);
+    shuffle(u.sentences.map(function (_, i) { return i; })).slice(0, nBuilders).forEach(function (si, k) {
+      ex.splice(Math.min(ex.length, 3 + k * 4), 0, { type: 'builder', si: si });
+    });
+    return ex;
+  }
+  function distractors(u, wi, n) {
+    var others = shuffle(u.vocab.map(function (_, i) { return i; }).filter(function (i) {
+      return i !== wi && u.vocab[i].gloss !== u.vocab[wi].gloss && u.vocab[i].bn !== u.vocab[wi].bn;
+    }));
+    return others.slice(0, n);
+  }
+
+  views.practice = function (root, id) {
+    var u = unitById(id);
+    if (!u) return go('lessons');
+    var ex = buildSession(u), pos = 0, right = 0, answered = false;
+    root.innerHTML = '<div class="practice"><div class="row" style="justify-content:space-between;margin-bottom:8px"><button type="button" class="link-btn" data-quit>✕ Quit</button><span class="small muted">' + u.emoji + ' ' + esc(u.title) + '</span></div>' +
+      '<div class="progress"><span style="width:0"></span></div><div class="card" id="ex"></div></div>';
+    var box = $('#ex', root), bar = $('.progress span', root);
+    $('[data-quit]', root).addEventListener('click', function () { go('unit', u.id); });
+
+    function show() {
+      answered = false;
+      bar.style.width = (100 * pos / ex.length) + '%';
+      var e = ex[pos], w = e.wi != null ? u.vocab[e.wi] : null, html = '';
+      if (e.type === 'mcBnEn' || e.type === 'listen') {
+        var opts = shuffle([e.wi].concat(distractors(u, e.wi, 3)));
+        html = e.type === 'mcBnEn'
+          ? '<div class="exercise-kind">What does this mean?</div><div class="prompt-bn">' + esc(w.bn) + '</div><div class="center">' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
+            '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice" data-opt="' + o + '">' + esc(u.vocab[o].gloss) + '</button>'; }).join('') + '</div>'
+          : '<div class="exercise-kind">Listen — what did you hear?</div><div class="center" style="margin:18px 0"><button type="button" class="btn teal" data-say="' + esc(w.bn.replace(/[!?]/g, '')) + '">🔊 Play again</button></div>' +
+            '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice bnc" data-opt="' + o + '">' + esc(u.vocab[o].bn) + '<br><span class="small muted" style="font-family:var(--font-ui);font-weight:400">' + esc(u.vocab[o].roman) + '</span></button>'; }).join('') + '</div>';
+      } else if (e.type === 'mcEnBn') {
+        var opts2 = shuffle([e.wi].concat(distractors(u, e.wi, 3)));
+        html = '<div class="exercise-kind">Pick the Bengali</div><div class="prompt-en">' + esc(w.gloss) + '</div>' +
+          '<div class="choices">' + opts2.map(function (o) { return '<button type="button" class="choice bnc" data-opt="' + o + '">' + esc(u.vocab[o].bn) + '</button>'; }).join('') + '</div>';
+      } else if (e.type === 'typed') {
+        html = '<div class="exercise-kind">Type the romanization</div><div class="prompt-bn">' + esc(w.bn) + '</div><p class="center small muted">' + esc(w.gloss) + ' · accents optional, one typo forgiven</p>' +
+          '<form data-typed class="row" style="flex-wrap:nowrap"><input class="type-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Romanization" placeholder="e.g. bhalo"><button class="btn" type="submit">Check</button></form>';
+      } else if (e.type === 'builder') {
+        var s = u.sentences[e.si];
+        var chips = shuffle(s.bn.map(function (t, i) { return i; }));
+        html = '<div class="exercise-kind">Build the sentence</div><div class="prompt-en">' + esc(s.gloss) + '</div>' +
+          '<div class="chips answer" data-answer></div><div class="chips" data-pool>' + chips.map(function (i) { return '<button type="button" class="chip" data-chip="' + i + '">' + esc(s.bn[i]) + '</button>'; }).join('') + '</div>' +
+          '<div class="center" style="margin-top:12px"><button type="button" class="btn" data-check disabled>Check</button></div>';
+      }
+      box.innerHTML = html + '<div data-fb></div>';
+      if (e.type === 'listen') setTimeout(function () { speak(w.bn.replace(/[!?]/g, '')); }, 250);
+      var inp = $('.type-input', box);
+      if (inp) inp.focus();
+    }
+
+    function finishAnswer(correct, correctHtml, note) {
+      answered = true;
+      var e = ex[pos];
+      if (correct) { right++; addXP(5); } else { touchStreak(); }
+      if (e.wi != null) gradeSRS(srsKey(u.id, e.wi), correct);
+      if (correct && e.type === 'typed') state.counters.typedCorrect++;
+      save();
+      var happy = pick(['momoHappy', 'pennyHappy']);
+      $('[data-fb]', box).innerHTML = '<div class="feedback ' + (correct ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(correct ? happy : 'momoSeal', 64) + '</div><div class="fb-text">' +
+        (correct ? '<b>' + pick(['Correct!', 'ঠিক! Correct!', 'Excellent!', 'খুব ভালো!', 'Nailed it.']) + '</b> +5 XP' :
+          '<b>Not quite.</b> ' + correctHtml + (note ? '<p class="small" style="margin:6px 0 0">' + bnify(note) + '</p>' : '')) +
+        '</div><button type="button" class="btn" data-next>Continue →</button></div>';
+      $('[data-next]', box).focus();
+    }
+
+    box.addEventListener('click', function (ev) {
+      var t = ev.target, e = ex[pos];
+      if (t.closest('[data-next]')) { pos++; if (pos >= ex.length) finish(); else show(); return; }
+      if (answered) return;
+      var opt = t.closest('[data-opt]');
+      if (opt) {
+        var ok = +opt.getAttribute('data-opt') === e.wi, w = u.vocab[e.wi];
+        $all('[data-opt]', box).forEach(function (b) {
+          b.disabled = true;
+          if (+b.getAttribute('data-opt') === e.wi) b.classList.add('correct');
+        });
+        if (!ok) opt.classList.add('wrong');
+        finishAnswer(ok, 'It\'s <span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '.', firstNerd(w));
+        return;
+      }
+      var chip = t.closest('[data-chip]');
+      if (chip && e.type === 'builder') {
+        var ans = $('[data-answer]', box), pool = $('[data-pool]', box);
+        if (chip.parentNode === pool) {
+          chip.classList.add('used');
+          var c = el('<button type="button" class="chip" data-placed="' + chip.getAttribute('data-chip') + '">' + chip.innerHTML + '</button>');
+          ans.appendChild(c);
+        }
+        $('[data-check]', box).disabled = ans.children.length !== u.sentences[e.si].bn.length;
+        return;
+      }
+      var placed = t.closest('[data-placed]');
+      if (placed) {
+        var i = placed.getAttribute('data-placed');
+        $('[data-pool] [data-chip="' + i + '"]', box).classList.remove('used');
+        placed.remove();
+        $('[data-check]', box).disabled = true;
+        return;
+      }
+      if (t.closest('[data-check]')) {
+        var s = u.sentences[e.si];
+        var built = $all('[data-placed]', box).map(function (b) { return s.bn[+b.getAttribute('data-placed')]; }).join(' ');
+        var okB = built === s.bn.join(' ');
+        $all('.chip', box).forEach(function (b) { b.disabled = true; });
+        finishAnswer(okB, 'The order is <span class="bn">' + esc(s.bn.join(' ')) + '</span> <i>' + esc(s.roman) + '</i>.', 'Remember: Bengali puts the verb last (SOV).');
+      }
+    });
+    box.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (answered) return;
+      var e = ex[pos], w = u.vocab[e.wi], inp = $('.type-input', box);
+      if (!inp.value.trim()) return;
+      var ok = romanMatches(inp.value, w.roman);
+      inp.disabled = true;
+      inp.style.borderColor = ok ? 'var(--teal)' : 'var(--terracotta)';
+      finishAnswer(ok, 'It\'s <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '.', firstNerd(w));
+    });
+    root.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && answered) {
+        var n = $('[data-next]', box);
+        if (n && document.activeElement !== n) { ev.preventDefault(); n.click(); }
+      }
+    });
+
+    function finish() {
+      var pct = Math.round(100 * right / ex.length);
+      addXP(10);
+      state.counters.practices++;
+      state.practicedUnits[u.id] = (state.practicedUnits[u.id] || 0) + 1;
+      var L = state.lessons[u.id] || {};
+      L.completed = true; L.best = Math.max(L.best || 0, pct);
+      state.lessons[u.id] = L;
+      save();
+      var verdict = pct === 100 ? ['momoTrustFall', 'A perfect score. Momo celebrates with a trust fall onto Penny. Penny was not consulted.']
+        : pct >= 80 ? ['momoChaseBall', 'Momo is doing full ball-chasing zoomies… the highest honor she can bestow.']
+          : pct >= 50 ? ['pennyLegPush', 'Penny gives you the head-push of approval.']
+            : ['momoSeal', "Momo has gone full seal with concern — but she'll recover the moment you practice again."];
+      bar.style.width = '100%';
+      box.innerHTML = '<div class="finish"><p class="exercise-kind">Session complete</p><p class="score">' + pct + '%</p><p>' + right + ' of ' + ex.length + ' right · +' + (right * 5 + 10) + ' XP</p>' +
+        '<div class="scene">' + dog(verdict[0], pct >= 50 && pct < 100 && verdict[0] !== 'pennyLegPush' ? 420 : 300) + '</div><p><i>' + esc(verdict[1]) + '</i></p>' +
+        '<div class="row" style="justify-content:center"><button type="button" class="btn" data-again>Practice again</button><button type="button" class="btn secondary" data-all>All lessons</button></div></div>';
+      $('[data-again]', box).addEventListener('click', function () { go('practice', u.id); });
+      $('[data-all]', box).addEventListener('click', function () { go('lessons'); });
+    }
+    show();
+  };
+
   /* =====================================================================
-   * 8. BOOT
+   * 9. BOOT
    * ===================================================================== */
   $('#nav').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]');
