@@ -314,10 +314,6 @@
       root.innerHTML = '<div class="card"><h1>' + esc(title) + '</h1><p class="muted">' + esc(text) + '</p></div>';
     };
   }
-  views.home = stub('ভাষা বন্ধু', 'Bengali for the grammar-curious.');
-  views.script = stub('Script School', 'Coming soon.');
-  views.lab = stub('The Lab', 'Coming soon.');
-  views.roots = stub('Word Roots', 'Coming soon.');
   views.family = stub('Family', 'Coming soon.');
   views.review = stub('Review', 'Coming soon.');
   views.stats = stub('Stats', 'Coming soon.');
@@ -619,6 +615,249 @@
       $('[data-all]', box).addEventListener('click', function () { go('lessons'); });
     }
     show();
+  };
+
+  /* ---------- Home ---------- */
+  var SECTIONS = [
+    ['script', '🔤', 'Script School', 'Every letter, vowel sign and conjunct — tap to hear.'],
+    ['lessons', '📖', 'Lessons', 'Ten units from নমস্কার to the menu decoder.'],
+    ['lab', '🧪', 'The Lab', "Hank's conjugator, conjunct trainer and minimal pairs."],
+    ['grammar', '🗺️', 'Grammar Atlas', 'Eight articles on how Bengali actually works.'],
+    ['roots', '🌳', 'Word Roots', 'Etymology chains from PIE to Portuguese.'],
+    ['culture', '🪔', 'Culture Corner', 'Adda, pujo, mishti and the wedding.'],
+    ['family', '👪', 'Family', 'Build your Bengali family tree and get quizzed on it.'],
+    ['review', '🎬', 'Review', 'Spaced repetition as reality TV, plus cue cards.'],
+    ['stats', '📊', 'Stats', 'Daily walks, XP, mastery and achievements.']
+  ];
+  function rootCard(c, big) {
+    return '<div class="' + (big ? '' : 'card ') + 'root-card"><div class="row" style="align-items:baseline"><span class="vocab-bn" style="font-size:' + (big ? '2rem' : '1.6rem') + '">' + esc(c.word) + '</span><span class="roman" style="font-style:italic;color:var(--terracotta-dark)">' + esc(c.roman) + '</span><span>· ' + esc(c.gloss) + '</span></div>' +
+      '<div class="chain">' + c.chain.map(function (s, i) {
+        return (i ? '<span class="arrow">→</span>' : '') + '<span class="stage' + (i === c.chain.length - 1 ? ' last' : '') + '">' + esc(s) + '</span>';
+      }).join('') + '</div>' +
+      '<p class="cognates"><b>Cognates:</b> ' + c.cognates.map(esc).join(', ') + '</p><p class="small">' + bnify(c.note) + '</p></div>';
+  }
+  views.home = function (root) {
+    var due = dueKeys().length, learned = learnedKeys().length;
+    var R = window.DATA_ROOTS, wotd = R.cards[((dayNumber() % R.cards.length) + R.cards.length) % R.cards.length];
+    var hank = '';
+    if (due > 0) {
+      hank = hostBubble('hankBell', 'Hank, keeper of the schedule, reports you are ' + plural(due, 'word') + ' behind on review. He has rung the bell. He will ring it again. The schedule is not a suggestion.', 'hank');
+    } else if (learned > 0) {
+      hank = hostBubble('hankWise', 'Hank confirms you are fully on schedule. He is quietly disappointed to have nothing to report.', 'hank');
+    }
+    root.innerHTML =
+      '<section class="card hero"><h1 class="hero-title">ভাষা বন্ধু</h1><h2>Bengali for the grammar-curious</h2>' +
+      '<div class="hero-dogs">' + dog('momoHappy', 130) + dog('pennyWise', 130) + '</div>' +
+      '<p class="caption">Your guides: <span class="bn">মোমো</span> Momo (enthusiasm) &amp; <span class="bn">পেনি</span> Penny (wisdom)</p>' +
+      '<p class="pitch">Learn Kolkata Bengali the way a linguist would want to: real script from day one, every word paired with romanization and meaning, and a <b>nerd panel</b> behind every word for the morphology, etymology, cognates and culture. Ten short units, a verb lab, a grammar atlas and a family tree — supervised by three dogs.</p>' +
+      '<div class="row"><button type="button" class="btn" data-go="lessons">Start learning</button><button type="button" class="btn secondary" data-go="script">Learn the script</button>' +
+      (due > 0 ? '<button type="button" class="btn teal" data-go="review">Review ' + plural(due, 'due word') + '</button>' : '') + '</div></section>' +
+      hank +
+      '<div class="card"><div class="section-head" style="margin-bottom:6px"><h2 style="font-size:1.15rem">🌱 Word of the day</h2><button type="button" class="link-btn small" data-go="roots">More roots →</button></div>' + rootCard(wotd, true) + '</div>' +
+      '<div class="grid">' + SECTIONS.map(function (s) {
+        return '<button type="button" class="card section-card" data-go="' + s[0] + '"><span class="emoji">' + s[1] + '</span><h3>' + s[2] + '</h3><p>' + bnify(s[3]) + '</p></button>';
+      }).join('') + '</div>' +
+      '<div class="card scene-card" style="margin-top:18px">' + dog('packChase', 560) + '<p class="caption">The pack, in perpetual pursuit. Study hard; they\'re setting the pace.</p></div>';
+    root.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-go]');
+      if (g) go(g.getAttribute('data-go'));
+    });
+  };
+
+  /* ---------- Script School ---------- */
+  views.script = function (root) {
+    var S = window.DATA_SCRIPT;
+    if (!state.visited.script) { state.visited.script = true; save(); }
+    function tile(l, withMatra) {
+      return '<button type="button" class="tile" data-say="' + esc(l.g) + '"' + (hasVoice() ? '' : ' title="' + esc(NO_VOICE_TIP) + '"') + '><span class="glyph">' + l.g + '</span><span class="rom">' + esc(l.r) + '</span><span class="ipa">/' + esc(l.i) + '/</span>' +
+        (withMatra ? '<span class="matra">sign: ' + (l.m === '(none)' ? '—' : '◌' + l.m) + '</span>' : '') + '<span class="note">' + bnify(l.n) + '</span></button>';
+    }
+    root.innerHTML =
+      '<div class="section-head"><h1>Script School</h1>' + (hasVoice() ? '' : '<span class="voice-note">🔇 No Bengali voice on this device — tiles are silent.</span>') + '</div>' +
+      '<div class="card"><p>' + S.intro + '</p></div>' +
+      '<div class="card"><h2>Vowels <span class="muted small">(স্বরবর্ণ)</span></h2><div class="tiles">' + S.vowels.map(function (v) { return tile(v, true); }).join('') + '</div></div>' +
+      '<div class="card"><h2>Consonants <span class="muted small">(ব্যঞ্জনবর্ণ)</span></h2>' + S.consonantGroups.map(function (g) {
+        return '<h3 class="group-title">' + esc(g.title) + '</h3><div class="tiles">' + g.letters.map(function (l) { return tile(l); }).join('') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="card"><h2>Vowel signs in action</h2><p class="muted small">One consonant, <span class="bn">ক</span>, wearing every vowel sign. Notice which signs sit before, after, below — or around — the letter.</p><div class="tiles">' +
+      S.matraDemo.map(function (m) { return '<button type="button" class="tile" data-say="' + esc(m.s) + '"><span class="glyph">' + m.s + '</span><span class="rom">' + esc(m.r) + '</span></button>'; }).join('') + '</div></div>' +
+      '<div class="card"><h2>Twelve common conjuncts <span class="muted small">(যুক্তাক্ষর)</span></h2><p class="muted small">When two consonants meet with no vowel between them, they fuse into one shape. Practise them in the Lab\'s Conjunct Trainer.</p><div class="tiles">' +
+      S.conjuncts.map(function (c) {
+        return '<button type="button" class="tile" data-say="' + esc(c.ex.split(' ')[0]) + '"><span class="glyph">' + c.g + '</span><span class="rom">' + c.parts.join(' + ') + '</span><span class="ipa">' + esc(c.r) + '</span><span class="note">' + bnify(c.ex) + '. ' + bnify(c.n) + '</span></button>';
+      }).join('') + '</div></div>' +
+      '<div class="card"><h2>Digits</h2><div class="tiles">' + S.digits.map(function (d) {
+        return '<button type="button" class="tile" data-say="' + d.g + '"><span class="glyph">' + d.g + '</span><span class="rom">' + d.v + '</span><span class="ipa">' + esc(d.r) + '</span></button>';
+      }).join('') + '</div><p class="small" style="margin-top:12px">' + esc(S.digitNote) + '</p></div>';
+  };
+
+  /* ---------- The Lab ---------- */
+  // Rule-based conjugation engine (SPEC §7).
+  function pickStem(v, t, p) {
+    if (v.cls === 'C') {
+      if (t === 'perfect') return { s: v.perf, high: true };
+      if (v.vowel === 'a') return { s: v.low, high: false };         // a-roots only raise in the perfect
+      if (t === 'present' && p >= 2) return { s: v.low, high: false }; // তুমি/সে/আপনি keep the low stem
+      return { s: v.high, high: true };
+    }
+    // vowel-final roots
+    if (t === 'present' || t === 'future') return { s: v.low, high: false };
+    if (t === 'continuous') return { s: v.cont || v.low, high: !!v.cont };
+    if (t === 'perfect') return { s: v.perf, high: v.perf[1] !== v.low[1] };
+    return { s: v.high, high: v.high[1] !== v.low[1] };              // past, habitual
+  }
+  function conjugate(v, t, p) {
+    var stem = pickStem(v, t, p);
+    if (v.over && v.over[t]) {
+      var o = v.over[t][p];
+      var high = (v.overHigh && v.overHigh[t]) || (v.high[0] !== v.low[0] && o[0].indexOf(v.high[0]) === 0);
+      return { bn: o[0], ro: o[1], high: !!high, irregular: true };
+    }
+    var e = window.DATA_LAB.endings[v.cls][t][p];
+    return { bn: stem.s[0] + e[0], ro: stem.s[1] + e[1], high: stem.high };
+  }
+  function runSelfTests() {
+    var L = window.DATA_LAB, pids = L.persons.map(function (p) { return p.id; }), fails = [];
+    L.selfTests.forEach(function (tc) {
+      var v = L.verbs.find(function (x) { return x.inf === tc[0]; });
+      var got = v ? conjugate(v, tc[1], pids.indexOf(tc[2])).bn : '(no verb)';
+      if (got !== tc[3]) fails.push(tc[0] + ' ' + tc[1] + ' ' + tc[2] + ': expected ' + tc[3] + ', got ' + got);
+    });
+    return { total: L.selfTests.length, fails: fails };
+  }
+  window.BB_selfTest = runSelfTests;
+
+  views.lab = function (root, tab) {
+    var L = window.DATA_LAB;
+    tab = tab || 'conj';
+    var header = Math.random() < 0.6
+      ? hostBubble('hankBell', bnify(pick(L.hankLines)), 'hank')
+      : '<div class="card scene-card">' + dog('hankPounce', 420) + '<p class="caption">' + esc(L.hankPounceCaption) + '</p></div>';
+    root.innerHTML = '<div class="section-head"><h1>The Lab</h1><span class="muted small">hosted by Hank</span></div>' + header +
+      '<div class="pills" role="tablist">' +
+      [['conj', '⚙️ Verb Conjugator'], ['conjunct', '🧱 Conjunct Trainer'], ['pairs', '👂 Minimal Pairs']].map(function (t) {
+        return '<button type="button" class="pill' + (t[0] === tab ? ' active' : '') + '" data-tab="' + t[0] + '" role="tab" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>';
+      }).join('') + '</div><div id="labtool"></div>';
+    var tool = $('#labtool', root);
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tab]');
+      if (b) {
+        $all('[data-tab]', root).forEach(function (x) { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', x === b); });
+        try { history.replaceState(null, '', '#/lab/' + b.getAttribute('data-tab')); } catch (err) { /* file:// */ }
+        current.arg = b.getAttribute('data-tab');
+        showTool(b.getAttribute('data-tab'));
+      }
+    });
+    function showTool(t) { tool.innerHTML = ''; var div = document.createElement('div'); tool.appendChild(div); ({ conj: labConjugator, conjunct: labConjunct, pairs: labPairs })[t](div); }
+    showTool(tab);
+  };
+
+  function labConjugator(box) {
+    var L = window.DATA_LAB, st = runSelfTests();
+    box.innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><label class="row">Verb: <select id="verbsel">' +
+      L.verbs.map(function (v, i) { return '<option value="' + i + '">' + v.inf + ' — ' + esc(v.roman) + ' (' + esc(v.gloss) + ')</option>'; }).join('') + '</select></label>' +
+      '<span class="selftest ' + (st.fails.length ? 'fail' : 'pass') + '" title="' + esc(st.fails.join('\n')) + '">' + (st.fails.length ? '✗ ' + st.fails.length + ' of ' + st.total + ' self-tests failing' : '✓ ' + st.total + '/' + st.total + ' self-tests pass') + '</span></div>' +
+      '<div id="conjout" style="margin-top:14px"></div></div>';
+    function showVerb(i) {
+      var v = L.verbs[i];
+      state.counters.conjViews++; save();
+      $('#conjout', box).innerHTML =
+        '<p><span class="bn" style="font-size:1.4rem;font-weight:700">' + v.inf + '</span> <i>' + esc(v.roman) + '</i> — ' + esc(v.gloss) + ' · <span class="small muted">' + (v.cls === 'C' ? 'consonant-final root' : 'vowel-final root') + '</span></p>' +
+        '<div class="table-wrap"><table class="conj-table"><tr><th>Tense</th>' + L.persons.map(function (p) { return '<th><span class="bn">' + p.bn + '</span><br><span class="muted">' + esc(p.en) + '</span></th>'; }).join('') + '</tr>' +
+        L.tenses.map(function (t) {
+          return '<tr><th>' + esc(t.en) + '</th>' + L.persons.map(function (p, pi) {
+            var f = conjugate(v, t.id, pi);
+            return '<td class="' + (f.high ? 'high' : '') + '"><span class="bn">' + f.bn + '</span><span class="rom">' + esc(f.ro) + (f.irregular ? ' *' : '') + '</span></td>';
+          }).join('') + '</tr>';
+        }).join('') + '</table></div>' +
+        '<p class="small" style="margin-top:10px"><span class="legend-swatch"></span> raised ("high") stem — vowel harmony at work. ' + (v.over ? '* irregular form. ' : '') + '</p>' +
+        '<div class="capsule" style="margin-top:8px"><p style="margin:0">' + bnify(v.note) + '</p></div>';
+    }
+    $('#verbsel', box).addEventListener('change', function (e) { showVerb(+e.target.value); });
+    showVerb(0);
+  }
+
+  function labConjunct(box) {
+    var S = window.DATA_SCRIPT, letters = [];
+    S.consonantGroups.forEach(function (g) { g.letters.forEach(function (l) { if (!/[ংঃঁৎ]/.test(l.g)) letters.push(l.g); }); });
+    var order = shuffle(S.conjuncts), i = 0, score = 0, tries = 0;
+    function show() {
+      var c = order[i % order.length], picked = [];
+      var opts = shuffle(c.parts.concat(shuffle(letters.filter(function (l) { return c.parts.indexOf(l) < 0; })).slice(0, 6)));
+      box.innerHTML = '<div class="card center"><p class="exercise-kind">Which two letters make this conjunct?</p><div class="big-conjunct">' + c.g + '</div>' +
+        '<p class="muted small">as in ' + bnify(c.ex) + '</p><div class="choices" style="grid-template-columns:repeat(4,1fr)">' +
+        opts.map(function (o) { return '<button type="button" class="choice bnc" data-l="' + o + '">' + o + '</button>'; }).join('') + '</div>' +
+        '<div data-fb></div><p class="small muted" style="margin-top:10px">Score this round: ' + score + '/' + tries + ' · total correct: ' + state.counters.conjunctsCorrect + '</p></div>';
+      box.onclick = function (e) {
+        var b = e.target.closest('[data-l]');
+        if (e.target.closest('[data-next]')) { i++; show(); return; }
+        if (!b || b.disabled || picked.length >= 2) return;
+        b.disabled = true; b.classList.add('correct'); picked.push(b.getAttribute('data-l'));
+        if (picked.length === 2) {
+          var ok = picked.slice().sort().join() === c.parts.slice().sort().join();
+          tries++;
+          if (ok) { score++; state.counters.conjunctsCorrect++; addXP(2); save(); }
+          $all('[data-l]', box).forEach(function (x) {
+            x.disabled = true;
+            var isPart = c.parts.indexOf(x.getAttribute('data-l')) >= 0;
+            x.classList.toggle('correct', isPart);
+            x.classList.toggle('wrong', !isPart && picked.indexOf(x.getAttribute('data-l')) >= 0);
+          });
+          $('[data-fb]', box).innerHTML = '<div class="feedback ' + (ok ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(ok ? 'hankWise' : 'momoSeal', 56) + '</div><div class="fb-text"><b>' + (ok ? 'Ding! Correct.' : 'Two dings: not quite.') + '</b> <span class="bn">' + c.g + '</span> = <span class="bn">' + c.parts.join(' + ') + '</span>. ' + bnify(c.n) + '</div><button type="button" class="btn" data-next>Next →</button></div>';
+        }
+      };
+    }
+    show();
+  }
+
+  function labPairs(box) {
+    var L = window.DATA_LAB;
+    if (!hasVoice()) {
+      box.innerHTML = '<div class="card"><h3>🔇 No Bengali voice on this device</h3><p>Minimal pairs need a Bengali text-to-speech voice. Until you install one, here are the pairs as study cards — say each one aloud, exaggerating the puff of air on the aspirated sound. Hold a tissue in front of your mouth: it should flutter for <i>kh</i>, <i>bh</i>, <i>dh</i>… and stay still for <i>k</i>, <i>b</i>, <i>d</i>.</p>' +
+        '<details><summary><b>How to install a Bengali voice</b></summary><ul>' + L.voiceHelp.map(function (h) { return '<li>' + h + '</li>'; }).join('') + '</ul></details></div>' +
+        '<div class="grid wide">' + L.minimalPairs.map(function (p) {
+          return '<div class="card tight"><p class="exercise-kind">' + esc(p.contrast) + '</p><div class="pair-cards"><div class="pair-card"><span class="bn">' + p.a.bn + '</span><i>' + esc(p.a.r) + '</i><br><span class="small">' + esc(p.a.g) + '</span></div><div class="pair-card"><span class="bn">' + p.b.bn + '</span><i>' + esc(p.b.r) + '</i><br><span class="small">' + esc(p.b.g) + '</span></div></div>' + (p.joke ? '<p class="small muted center" style="margin:8px 0 0">' + esc(p.joke) + '</p>' : '') + '</div>';
+        }).join('') + '</div>';
+      return;
+    }
+    var order = shuffle(L.minimalPairs), i = 0;
+    function show() {
+      var p = order[i % order.length], target = Math.random() < 0.5 ? 'a' : 'b', done = false;
+      box.innerHTML = '<div class="card center"><p class="exercise-kind">' + esc(p.contrast) + ' — which one did you hear?</p><p><button type="button" class="btn teal" data-say="' + p[target].bn + '">🔊 Play again</button></p>' +
+        '<div class="pair-cards">' + ['a', 'b'].map(function (k) { return '<button type="button" class="pair-card" data-k="' + k + '"><span class="bn">' + p[k].bn + '</span><i>' + esc(p[k].r) + '</i><br><span class="small">' + esc(p[k].g) + '</span></button>'; }).join('') + '</div>' +
+        '<div data-fb></div><p class="small muted">Total correct: ' + state.counters.pairsCorrect + '</p></div>';
+      setTimeout(function () { speak(p[target].bn); }, 200);
+      box.onclick = function (e) {
+        if (e.target.closest('[data-next]')) { i++; show(); return; }
+        var b = e.target.closest('[data-k]');
+        if (!b || done) return;
+        done = true;
+        var ok = b.getAttribute('data-k') === target;
+        if (ok) { state.counters.pairsCorrect++; addXP(2); save(); }
+        $all('[data-k]', box).forEach(function (x) { x.classList.add(x.getAttribute('data-k') === target ? 'correct' : 'wrong'); });
+        $('[data-fb]', box).innerHTML = '<div class="feedback ' + (ok ? 'good' : 'bad') + '"><div class="fb-text"><b>' + (ok ? 'Golden ear!' : 'It was ' + p[target].bn + ' ' + p[target].r + '.') + '</b>' + (p.joke ? ' (' + esc(p.joke) + ')' : '') + '</div><button type="button" class="btn" data-next>Next →</button></div>';
+      };
+    }
+    show();
+  }
+
+  /* ---------- Word Roots ---------- */
+  views.roots = function (root, strand) {
+    var R = window.DATA_ROOTS;
+    strand = strand || R.strands[0].id;
+    if (!state.visited.roots) { state.visited.roots = true; save(); }
+    root.innerHTML = '<div class="section-head"><h1>Word Roots</h1></div><div class="card"><p>' + R.intro + '</p></div>' +
+      hostBubble('hankWise', esc(R.hank), 'hank') +
+      '<div class="pills">' + R.strands.map(function (s) { return '<button type="button" class="pill' + (s.id === strand ? ' active' : '') + '" data-strand="' + s.id + '">' + s.emoji + ' ' + esc(s.title) + '</button>'; }).join('') + '</div>' +
+      '<div class="grid wide" id="rootcards"></div>';
+    function showStrand(id) {
+      $('#rootcards', root).innerHTML = R.cards.filter(function (c) { return c.strand === id; }).map(function (c) { return rootCard(c); }).join('');
+      $all('[data-strand]', root).forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-strand') === id); });
+    }
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-strand]');
+      if (b) { showStrand(b.getAttribute('data-strand')); try { history.replaceState(null, '', '#/roots/' + b.getAttribute('data-strand')); } catch (err) { /* */ } current.arg = b.getAttribute('data-strand'); }
+    });
+    showStrand(strand);
   };
 
   /* =====================================================================

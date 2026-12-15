@@ -60,7 +60,7 @@ window.DATA_LAB = {
     { inf: 'পারা', roman: 'para', gloss: 'be able, can', cls: 'C', vowel: 'a', low: ['পার', 'par'], high: ['পার', 'par'], perf: ['পের', 'per'],
       note: 'Takes an infinitive: খেতে পারি "I can eat". Perfect পেরেছি "I managed".' },
     { inf: 'আসা', roman: 'asha', gloss: 'come', cls: 'C', vowel: 'a', low: ['আস', 'ash'], high: ['আস', 'ash'], perf: ['এস', 'esh'],
-      over: { past: [['এলাম', 'elam'], ['এলি', 'eli'], ['এলে', 'ele'], ['এল', 'elo'], ['এলেন', 'elen']] },
+      over: { past: [['এলাম', 'elam'], ['এলি', 'eli'], ['এলে', 'ele'], ['এল', 'elo'], ['এলেন', 'elen']] }, overHigh: { past: true },
       note: 'Irregular past from a shortened stem: এলাম "I came" (colloquial আসলাম is also heard). তুই imperative: আয়!' },
     { inf: 'খাওয়া', roman: 'khaoa', gloss: 'eat, drink', cls: 'V', vowel: 'a', low: ['খা', 'kha'], high: ['খে', 'khe'], perf: ['খে', 'khe'],
       note: 'Vowel root: a → e in past, habitual and perfect: খাই, but খেলাম, খেতাম, খেয়েছি.' },
