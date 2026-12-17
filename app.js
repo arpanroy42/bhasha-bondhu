@@ -21,7 +21,7 @@
       conjunctsCorrect: 0, conjViews: 0, familyQuizCorrect: 0, cueCards: 0
     },
     practicedUnits: {},     // unitId: number of finished sessions
-    pup: { bestRun: 0, early: false, late: false, cameBack: false, hours: {} },  // hours: "20": [dateKeys]
+    pup: { bestRun: 0, early: false, late: false, cameBack: false, hours: {}, met: {}, taps: 0 },  // hours: "20": [dateKeys]
     tour: { done: false }
   };
 
@@ -265,7 +265,10 @@
     ['ontime', '🔔', 'ঠিক সময়ে Right On Time', 'Practice at the same hour on 3 different days (Hank is moved)', function () {
       return Object.keys(state.pup.hours).some(function (h) { return state.pup.hours[h].length >= 3; });
     }],
-    ['woods', '🌲', 'Back From the Woods', 'Come back after 3+ days away (Hank went too; he is muddier)', function () { return state.pup.cameBack; }]
+    ['woods', '🌲', 'Back From the Woods', 'Come back after 3+ days away (Hank went too; he is muddier)', function () { return state.pup.cameBack; }],
+    ['defense', '🏠', 'Home Defense Force', 'Meet all three dogs and the Pack in the Pup Corner (ঘেউ ঘেউ!)', function () { return ['momo', 'penny', 'hank', 'pack'].every(function (k) { return state.pup.met[k]; }); }],
+    ['tricks', '🐕', 'Hank\'s Trick List', 'Use the conjugator 10 times (Hank knows 10 tricks too)', function () { return state.counters.conjViews >= 10; }],
+    ['hoard', '🐉', 'Dragon\'s Hoard', 'Earn 10 achievements (Penny is guarding them. With wings.)', function () { return state.achievements.length >= 10; }]
   ];
   var checkingAch = false;
   function checkAchievements() {
@@ -379,8 +382,27 @@
     return '<span class="placeholder-dog" style="font-size:' + Math.round(size * 0.5) + 'px" title="' + esc(pose) + '">' + PLACEHOLDER[who] + '</span>';
   }
   function hostBubble(pose, html, extraClass) {
-    return '<div class="host"><div class="host-dog">' + dog(pose, 88) + '</div><div class="bubble ' + (extraClass || '') + '"><p>' + html + '</p></div></div>';
+    var who = /^momo/.test(pose) ? 'momo' : /^penny/.test(pose) ? 'penny' : /^hank/.test(pose) ? 'hank' : '';
+    var dogHtml = who ? '<button type="button" class="host-dog" data-host="' + who + '" aria-label="Tap ' + esc(PUPS()[who].name) + ' for a joke">' + dog(pose, 88) + '</button>' : '<div class="host-dog">' + dog(pose, 88) + '</div>';
+    return '<div class="host">' + dogHtml + '<div class="bubble ' + (extraClass || '') + '"><p>' + html + '</p></div></div>';
   }
+  // Tap a host dog: they say something in character. Hank talks back if words are due.
+  function hostLine(who) {
+    var P = PUPS()[who], due = dueKeys().length;
+    if (who === 'hank') return fill(pick(due > 0 && P.talkBack ? P.talkBack : (P.tricks || P.lines).concat(P.lines)), { n: plural(due, 'word') });
+    return fill(pick(P.lines.concat(P.boop || [], P.morning || [])));
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-host]');
+    if (!b) return;
+    var who = b.getAttribute('data-host'), p = b.parentNode.querySelector('.bubble p');
+    if (!p) return;
+    var tries = 0, line;
+    do { line = bnify(hostLine(who)); } while (line === p.innerHTML && ++tries < 5);
+    p.innerHTML = line;
+    b.classList.remove('boing'); void b.offsetWidth; b.classList.add('boing');
+    state.pup.taps = (state.pup.taps || 0) + 1; save();
+  });
   // Wrap Bengali runs in plain strings so they get the Bengali font.
   /* Pup personality helpers (data-pups.js) */
   function PUPS() { return window.DATA_PUPS || { momo: { lines: [''], scenes: [], run: {} }, penny: { lines: [''], scenes: [], morning: [''] }, hank: { lines: [''], scenes: [], woods: [''] } }; }
@@ -435,7 +457,7 @@
     var P = PUPS(), h = new Date().getHours();
     var first = (h >= 5 && h < 10) ? ['penny', 'pennySlowMorning'] : (usualHour() === h ? ['hank', 'hankSchedule'] : null);
     return '<div class="card pup-corner" id="pup-corner"><div class="section-head"><h2>🐾 Pup Corner</h2><span class="small muted">Tap a dog</span></div>' +
-      '<div class="pup-picks">' + ['momo', 'penny', 'hank'].map(function (k) {
+      '<div class="pup-picks">' + ['momo', 'penny', 'hank', 'pack'].map(function (k) {
         return '<button type="button" class="pup-pick" data-pup="' + k + '" aria-label="' + esc(P[k].name) + '">' + dog(P[k].poses[0], 72) + '<span><b>' + esc(P[k].name) + '</b><small>' + esc(P[k].role) + '</small></span></button>';
       }).join('') + '</div><div class="pup-stage" data-stage data-first="' + (first ? first.join(':') : '') + '"></div></div>';
   }
@@ -444,6 +466,7 @@
     var opts = P.scenes.filter(function (sc) { return sc[0] !== stage.getAttribute('data-scene'); });
     var sc = (sceneName && P.scenes.find(function (x) { return x[0] === sceneName; })) || pick(opts.length ? opts : P.scenes);
     stage.setAttribute('data-scene', sc[0]);
+    if (!state.pup.met[who]) { state.pup.met[who] = true; save(); checkAchievements(); }
     var line = fill(Math.random() < 0.5 ? sc[1] : pick(P.lines));
     stage.innerHTML = '<div class="scene">' + dog(sc[0], 440) + '</div><p class="caption">' + bnify(line) + '</p>';
     $all('.pup-pick', stage.parentNode).forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pup') === who); });
@@ -786,13 +809,15 @@
       buzz(correct ? 12 : [30, 40, 30]);
       if (run > state.pup.bestRun) state.pup.bestRun = run;
       var cheer = correct && PUPS().momo.run[run];
+      // Now and then, a pup chimes in: Penny boops on a right answer, clumsy Momo consoles on a wrong one.
+      var aside = !cheer && Math.random() < (correct ? 0.18 : 0.3) ? pick(correct ? PUPS().penny.boop || [] : PUPS().momo.oops || []) : null;
       if (e.wi != null) gradeSRS(srsKey(u.id, e.wi), correct);
       if (correct && e.type === 'typed') state.counters.typedCorrect++;
       save();
       var happy = pick(['momoHappy', 'pennyHappy']);
-      $('[data-fb]', box).innerHTML = '<div class="feedback ' + (correct ? 'good' : 'bad') + (cheer ? ' cheer' : '') + '"><div class="fb-dog">' + dog(cheer ? 'momoBall' : correct ? happy : 'momoSeal', 64) + '</div><div class="fb-text">' +
-        (correct ? '<b>' + pick(['Correct!', 'ঠিক! Correct!', 'Excellent!', 'খুব ভালো!', 'Nailed it.']) + '</b> +5 XP' + (cheer ? '<p class="small" style="margin:6px 0 0">' + bnify(cheer) + '</p>' : '') :
-          '<b>Not quite.</b> ' + correctHtml + (note ? '<p class="small" style="margin:6px 0 0">' + bnify(note) + '</p>' : '')) +
+      $('[data-fb]', box).innerHTML = '<div class="feedback ' + (correct ? 'good' : 'bad') + (cheer ? ' cheer' : '') + '"><div class="fb-dog">' + dog(cheer ? 'momoBall' : aside ? (correct ? 'pennyHappy' : 'momoHappy') : correct ? happy : 'momoSeal', 64) + '</div><div class="fb-text">' +
+        (correct ? '<b>' + pick(['Correct!', 'ঠিক! Correct!', 'Excellent!', 'খুব ভালো!', 'Nailed it.']) + '</b> +5 XP' + (cheer || aside ? '<p class="small" style="margin:6px 0 0">' + bnify(cheer || aside) + '</p>' : '') :
+          '<b>Not quite.</b> ' + correctHtml + (note ? '<p class="small" style="margin:6px 0 0">' + bnify(note) + '</p>' : '') + (aside ? '<p class="small muted" style="margin:6px 0 0">' + bnify(aside) + '</p>' : '')) +
         '</div><button type="button" class="btn" data-next>Continue →</button></div>';
       $('[data-next]', box).focus();
     }

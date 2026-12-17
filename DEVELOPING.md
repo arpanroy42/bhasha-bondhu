@@ -83,7 +83,9 @@ name to `M.poses` or `M.scenes`, and it appears in the gallery.
   It runs once (`state.tour.done`); add `?notour` to the URL to suppress it in automated checks. Any element with
   `data-tour-start` replays it.
 - Pup logic: `homeGreeting()` (away ≥3 days → muddy Hank; due words → Hank's bell; morning → Penny; usual study hour → Hank),
-  `pupCorner()`, Momo's streak commentary in practice, and five pup achievements. Study hours are kept in `state.pup.hours`.
+  `pupCorner()` (Momo, Penny, Hank and the Pack; `state.pup.met`), tappable host dogs (`hostLine()`: Hank's `talkBack` when words are due),
+  Momo's streak commentary and occasional Penny `boop` / Momo `oops` asides in practice, and eight pup achievements. Study hours are kept in `state.pup.hours`.
+- Reusable rigs in `mascots.js`: `momoOnBack()` (grooming, sunbathing), `waterFront()` (swim scenes), `showDuring()` (discrete visibility windows).
 - The header wordmark is inline SVG in `index.html`: ভাষা বন্ধু on top, "Bhasha Bondhu" below with clear space (no overlap),
   underlined by a mustard stroke. The hero reuses the same SVG.
 
