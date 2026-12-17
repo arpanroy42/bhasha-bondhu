@@ -327,13 +327,14 @@
   M.pennyLegPush = function (s) {
     var shin = '<g>' + rot([0, 0, 4, 0, 0], 196, 186, '1.8s') + P('M186,0 L210,0 L212,160 C213,174 206,182 196,182 L186,182 C180,182 180,176 184,170 Z', '#f2c7a5') +
       P('M180,0 L214,0 L215,70 L181,70 Z', '#52678f', 2.4) + P('M178,176 C178,168 196,166 214,170 L224,184 L176,186 Z', '#7a5a46') + '</g>';
-    var penny = '<g>' + tr('0 0;0 0;8 0;8 0;0 0', '1.8s', '0s', ' keyTimes="0;0.25;0.45;0.75;1"') + '<g transform="translate(36 86)">' + side('penny', { legs: 'stand', tongue: false }) + '</g></g>';
+    var wiggle = '<animateTransform attributeName="transform" type="rotate" additive="sum" values="0 100 170;0 100 170;-3 100 170;3 100 170;-3 100 170;3 100 170;0 100 170;0 100 170" keyTimes="0;0.4;0.47;0.54;0.61;0.68;0.75;1" dur="1.8s" repeatCount="indefinite"/>';
+    var penny = '<g>' + tr('0 0;0 0;8 0;8 0;0 0', '1.8s', '0s', ' keyTimes="0;0.25;0.45;0.75;1"') + '<g>' + wiggle + '<g transform="translate(36 86)">' + side('penny', { legs: 'stand', tongue: false }) + '</g></g></g>';
     var lines = '<g opacity="0">' + op('0;0;1;1;0', '1.8s', '0s', ' keyTimes="0;0.4;0.5;0.7;0.85"') + L('M176,96 L166,88 M178,110 L164,110 M176,124 L166,132', '#d9a62e', 3.5) + '</g>';
     var hearts = '';
     [[150, 0], [168, -0.9]].forEach(function (h) {
       hearts += '<g opacity="0">' + op('0;1;1;0', '1.8s', h[1] + 's') + tr('0 0;-6 -50', '1.8s', h[1] + 's') + heart(h[0], 80, 0.9) + '</g>';
     });
-    return svg(240, 200, s, frame(240, 200, shin + penny + lines + hearts, true), 'Penny pushing her head against your leg');
+    return svg(240, 200, s, frame(240, 200, shin + penny + lines + hearts, true), 'Penny pushing her head into your leg and wiggling');
   };
 
   M.momoTrustFall = function (s) {
@@ -357,10 +358,11 @@
     return svg(240, 170, s, frame(240, 170, inner, true), 'Penny doing a big downward-dog stretch');
   };
 
-  M.pennyGroomsMomo = function (s) {
+  // Momo on her BACK: belly up, four floppy-wristed paws in the air; head on the right, upside down,
+  // eyes blissfully closed (winged). o.glasses adds sunglasses.
+  function momoOnBack(o) {
+    o = o || {};
     var m = SCHEMES.momo, g = '';
-    // Momo on her BACK: belly up, four paws in the air with floppy wrists; head on the right,
-    // upside down, eyes blissfully closed (winged). Penny sits to the right licking her ear.
     [[78, 102, '0.9s', 0], [96, 98, '1.1s', -0.3], [140, 98, '0.8s', -0.5], [158, 102, '1.3s', -0.2]].forEach(function (l, i) {
       var tipX = l[0] + (i < 2 ? -3 : 3), tipY = l[1] - 30;
       g += '<g>' + rot([-12, 14, -12], l[0], l[1], l[2], l[3] + 's') + limb('M' + l[0] + ',' + l[1] + ' L' + tipX + ',' + tipY, i % 3 ? m.coat : m.shade, 8) +
@@ -370,10 +372,17 @@
     g += P('M64,118 C64,98 90,94 118,94 C148,94 172,100 172,118 C172,134 150,138 118,138 C88,138 64,136 64,118 Z', m.coat);
     g += P('M76,108 C90,98 146,98 160,108 C146,104 90,104 76,108 Z', m.white, 1.4);
     g += P('M70,128 C86,138 150,138 166,128 C150,140 86,140 70,128 Z', m.saddle, 0); // dark saddle peeks out underneath
+    var shades = o.glasses ? E(83, 66, 14, 10, '#1c1310', 2) + E(117, 66, 14, 10, '#1c1310', 2) + L('M97,64 L103,64', OUT, 3) +
+      L('M76,62 L84,60 M110,62 L118,60', '#fff', 2) : '';
     g += '<g transform="translate(194 116) rotate(170) scale(0.54) translate(-100 -72)">' + P(HEAD, m.coat) +
       P('M66,40 C50,38 36,52 37,74 C38,88 50,92 56,82 C60,72 60,56 70,48 Z', m.ear) + P('M134,40 C150,38 164,52 163,74 C162,88 150,92 144,82 C140,72 140,56 130,48 Z', m.ear) +
-      P('M82,88 C86,78 114,78 118,88 C122,100 113,116 100,118 C87,116 78,100 82,88 Z', m.muzzle, 1.6) + eyes('momo', 'closed') +
+      P('M82,88 C86,78 114,78 118,88 C122,100 113,116 100,118 C87,116 78,100 82,88 Z', m.muzzle, 1.6) + eyes('momo', 'closed') + shades +
       P('M91,92 Q100,86 109,92 Q108,101 100,103 Q92,101 91,92 Z', m.nose, 1.6) + L('M88,104 Q94,111 100,105 Q106,111 112,104', OUT, 2.2) + '</g>';
+    return g;
+  }
+
+  M.pennyGroomsMomo = function (s) {
+    var g = momoOnBack();
     var penny = '<g transform="translate(206 30) rotate(-16 55 110) scale(0.56)">' + sitter('penny', { mood: 'closed', tongue: false }) + '</g>';
     var lick = scaleAround(222, 92, '1 0.3;1 1.15;1 0.3', '0.6s', P('M219,90 C217,102 222,108 225,106 C228,104 227,96 226,90 Z', TONGUE, 1.4));
     var hearts = '<g opacity="0">' + op('0;1;0', '2.4s') + tr('0 0;0 -26', '2.4s') + heart(170, 50, 0.8) + '</g>';
@@ -534,9 +543,178 @@
 
   M.hankMuddy = function (s) { return svg(200, 200, s, '<g transform="translate(100 196) scale(1.06) translate(-100 -196)">' + sitter('hank', { mood: 'happy', tongue: true, mud: true }) + '</g>', 'Hank, back from the woods and very muddy', 22); };
 
+
+  /* ---------- More personality: water, sun, tricks, and the Home Defense Force ---------- */
+  var WATER = '#8cc3d6', WATER_D = '#5f9fb8', SAND = '#efdcb4';
+  function waterFront(x, y, w, h) {
+    // translucent water surface drawn IN FRONT of swimmers, with a drifting wave line
+    var id = nid('wv');
+    return '<g><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + WATER + '" opacity=".72"/>' +
+      '<defs><clipPath id="' + id + '"><rect x="' + x + '" y="' + (y - 6) + '" width="' + w + '" height="' + (h + 6) + '"/></clipPath></defs>' +
+      '<g clip-path="url(#' + id + ')"><g>' + tr('0 0;-40 0', '2s') +
+      L('M' + (x - 40) + ',' + y + ' q10,-5 20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0', WATER_D, 2.4) + '</g></g></g>';
+  }
+  function stick(x1, y1, x2, y2) { return limb('M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2, '#8a5a38', 4) + L('M' + ((x1 + x2) / 2) + ',' + ((y1 + y2) / 2) + ' l4,-7', '#8a5a38', 2.4); }
+  function flip(markup, w) { return '<g transform="translate(' + w + ' 0) scale(-1 1)">' + markup + '</g>'; }
+  function showDuring(from, to, D, markup) {
+    // visible only between keyTimes from..to (discrete), seamless across the loop
+    var vals = from > 0 ? '0;1;0' : '1;0', kt = from > 0 ? '0;' + from + ';' + to : '0;' + to;
+    if (to >= 1) { vals = from > 0 ? '0;1' : '1'; kt = from > 0 ? '0;' + from : '0'; }
+    return '<g opacity="' + (from > 0 ? 0 : 1) + '">' + (vals === '1' ? '' : op(vals, D, '0s', ' keyTimes="' + kt + '" calcMode="discrete"')) + markup + '</g>';
+  }
+
+  // Penny swims out for the stick; Hank (no swimming, thank you) takes it at the shore and delivers it to you.
+  M.stickRelay = function (s) {
+    var D = '7s';
+    var lake = '<rect x="0" y="0" width="480" height="200" fill="#f4efe6"/>' + P('M250,200 C262,160 280,150 300,148 L480,148 L480,200 Z', SAND, 2);
+    var pennyIn = showDuring(0, 0.5, D, '<g>' + tr('-160 0;112 0;112 0', D, '0s', ' keyTimes="0;0.4;1"') +
+      '<g transform="translate(0 88)"><g>' + tr('0 0;0 2;0 0', '0.8s') + side('penny', { legs: 'stand', tongue: false }) + '</g></g>' +
+      '<g>' + showDuring(0, 0.45, D, stick(118, 125, 156, 131)) + '</g></g>');
+    var pennyOut = showDuring(0.5, 1, D, '<g>' + tr('112 0;112 0;-220 0;-220 0', D, '0s', ' keyTimes="0;0.5;0.92;1"') +
+      '<g transform="translate(0 88)">' + flip(side('penny', { legs: 'stand', tongue: true }), 150) + '</g></g>');
+    var hankWait = showDuring(0, 0.5, D, '<g transform="translate(262 70)">' + flip(side('hank', { legs: 'stand', tongue: false }), 150) +
+      showDuring(0.43, 0.5, D, stick(-6, 40, 30, 44)) + '</g>');
+    var hankRun = showDuring(0.5, 1, D, '<g>' + tr('262 0;262 0;520 0;520 0', D, '0s', ' keyTimes="0;0.5;0.8;1"') +
+      '<g transform="translate(0 70)">' + side('hank', { legs: 'run', dur: '0.36s', tongue: false }) + stick(118, 40, 154, 44) + '</g></g>');
+    var water = waterFront(0, 132, 268, 68);
+    var label = showDuring(0.5, 0.78, D, text(390, 50, 'for you!', 20, '#2e6e65'));
+    var splash = showDuring(0.38, 0.5, D, L('M252,126 l-6,-10 M260,124 l0,-12 M268,126 l6,-10', WATER_D, 2.6));
+    return svg(480, 200, s, frame(480, 200, lake + pennyIn + pennyOut + water + hankWait + hankRun + splash + label, false), 'Penny swims out for a stick and Hank takes it at the shore to bring to you');
+  };
+
+  // Penny the dragon: perched on her hoard, little wings flapping, smoke puffs, fierce brows. Still sweet.
+  M.pennyDragon = function (s) {
+    var D = '1.4s', c = SCHEMES.penny;
+    var wing = function (side) {
+      var x = side < 0 ? 72 : 128, d = side < 0
+        ? 'M72,120 C50,92 24,80 8,86 C18,94 20,104 14,112 C26,110 32,118 30,128 C42,122 52,128 56,138 Z'
+        : 'M128,120 C150,92 176,80 192,86 C182,94 180,104 186,112 C174,110 168,118 170,128 C158,122 148,128 144,138 Z';
+      return '<g>' + rot([0, side * -14, 0], x, 124, D) + P(d, '#9c3c20') + L(side < 0 ? 'M70,120 L22,96 M66,126 L28,118' : 'M130,120 L178,96 M134,126 L172,118', '#c1502e', 2) + '</g>';
+    };
+    var penny = '<g transform="translate(40 4)">' + wing(-1) + wing(1) + sitter('penny', { mood: 'open', tongue: false }) +
+      L('M72,52 L94,60', INK, 4.5) + L('M128,52 L106,60', INK, 4.5) + P('M95,105 L98,112 L101,105 Z', '#fff', 1.2) + '</g>';
+    var smoke = '';
+    [[206, 0], [214, -0.7]].forEach(function (p) {
+      smoke += '<g opacity="0">' + op('0;.9;0', D, p[1] + 's') + tr('0 0;14 -34', D, p[1] + 's') + '<circle cx="' + p[0] + '" cy="104" r="6" fill="#d8d2c8" stroke="#a89f92" stroke-width="1.4"/></g>';
+    });
+    var hoard = E(84, 206, 16, 14, BALL) + L('M70,200 Q84,214 98,200', '#fff', 2) + P('M110,214 C118,196 140,196 148,214 Z', '#e3b93c') + E(142, 198, 9, 8, '#e3b93c') +
+      P('M150,197 L159,199 L150,203 Z', '#f28c28', 1.4) + limb('M168,212 C178,200 192,214 204,204', '#52678f', 5) +
+      P('M196,216 C198,208 206,208 208,212 L222,212 C224,208 232,208 234,216 C232,222 224,222 222,218 L208,218 C206,222 198,222 196,216 Z', '#fffaf1', 1.8) +
+      '<g>' + op('.4;1;.4', '1s') + L('M60,190 l4,-4 M228,192 l4,-6 M176,186 l3,-5', '#d9a62e', 2.4) + '</g>';
+    var rawr = '<g>' + op('0;1;0', D) + text(238, 52, 'RAWR', 22, '#9c3c20') + '</g>';
+    return svg(280, 230, s, frame(280, 230, penny + smoke + hoard + rawr, false), 'Penny as a small fierce dragon guarding her hoard of toys', 6);
+  };
+
+  // Momo sunbathing belly-up on a towel, sunglasses on: রোদ পোহানো.
+  M.momoSunbathe = function (s) {
+    var rays = '';
+    for (var k = 0; k < 10; k++) { var a = k * Math.PI / 5; rays += L('M' + (40 + 26 * Math.cos(a)).toFixed(1) + ',' + (38 + 26 * Math.sin(a)).toFixed(1) + ' L' + (40 + 36 * Math.cos(a)).toFixed(1) + ',' + (38 + 36 * Math.sin(a)).toFixed(1), '#e8a91c', 3); }
+    var sun = '<g>' + rot([0, 36], 40, 38, '6s') + rays + '</g><circle cx="40" cy="38" r="19" fill="#f6c84a" stroke="#d9a62e" stroke-width="2.4"/>';
+    var beam = '<path d="M30,40 L200,150 L280,150 L60,30 Z" fill="#fff3c4" opacity=".55"/>';
+    var towel = P('M44,138 L256,138 L262,152 L38,152 Z', '#fff') + L('M70,139 L66,151 M110,139 L108,151 M150,139 L150,151 M190,139 L192,151 M230,139 L234,151', '#c1502e', 6);
+    var momo = '<g transform="translate(20 4)">' + momoOnBack({ glasses: true }) + '</g>';
+    return svg(300, 170, s, frame(300, 170, beam + sun + towel + momo, true), 'Momo sunbathing belly-up in sunglasses');
+  };
+
+  // Momo loves water right up until it gets deep: paw in, paw out, "nope". Penny paddles past, unbothered.
+  M.momoWaterFear = function (s) {
+    var D = '4s';
+    var penny = '<g>' + tr('380 0;240 0;380 0', '8s') + '<g transform="translate(0 70)"><g>' + tr('0 0;0 2;0 0', '0.9s') + flip(side('penny', { legs: 'stand', tongue: true }), 150) + '</g></g></g>';
+    var water = waterFront(196, 120, 184, 80);
+    var momo = '<g>' + tr('0 0;0 0;14 0;14 0;-6 0;0 0', D, '0s', ' keyTimes="0;0.2;0.35;0.45;0.55;1"') +
+      '<g transform="translate(40 66)">' + side('momo', { legs: 'stand', tongue: false }) + '</g></g>';
+    var ripple = showDuring(0.35, 0.6, D, '<ellipse cx="206" cy="122" rx="6" ry="2" fill="none" stroke="#fff" stroke-width="2">' +
+      '<animate attributeName="rx" values="6;26" dur="' + D + '" repeatCount="indefinite"/></ellipse>');
+    var nope = showDuring(0.45, 0.85, D, text(130, 46, 'nope.', 22, '#9c3c20'));
+    return svg(380, 190, s, frame(380, 190, '<rect width="380" height="190" fill="#f4efe6"/>' + P('M0,190 L0,132 L210,132 L196,190 Z', SAND, 0) + penny + water + momo + ripple + nope, false), 'Momo tests the water with one paw and decides against swimming');
+  };
+
+  // Momo the athlete, also slightly clumsy: gallops, trips, forward roll, lands sitting proudly. "Meant that."
+  M.momoTumble = function (s) {
+    var D = '3.6s';
+    var roll = '<animateTransform attributeName="transform" type="rotate" additive="sum" values="0 75 110;0 75 110;360 75 110;360 75 110" keyTimes="0;0.42;0.6;1" dur="' + D + '" repeatCount="indefinite"/>';
+    var hop = '<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 0;0 -40;0 0;0 0" keyTimes="0;0.42;0.5;0.6;1" dur="' + D + '" repeatCount="indefinite"/>';
+    var momo = '<g>' + tr('-170 0;150 0;270 0;270 0;520 0', D, '0s', ' keyTimes="0;0.42;0.6;0.8;1"') + '<g>' + hop + '<g>' + roll +
+      '<g transform="translate(0 60)">' + side('momo', { legs: 'run', dur: '0.4s', tongue: true }) + '</g></g></g></g>';
+    var rock = E(262, 156, 12, 6, '#b5a58e');
+    var meant = showDuring(0.6, 0.82, D, text(330, 48, 'meant that.', 18, '#2e6e65'));
+    var stars = showDuring(0.45, 0.62, D, text(250, 80, '✦ ✦', 16, '#d9a62e'));
+    return svg(420, 180, s, frame(420, 180, rock + momo + stars + meant, true), 'Momo trips over a rock, rolls, and pretends she meant it');
+  };
+
+  // Momo, elegant in every way but one: stink lines rise, a fly orbits, Momo looks innocent.
+  M.momoStinky = function (s) {
+    var D = '2.4s', stink = '';
+    [[40, 0], [52, -0.8], [30, -1.6]].forEach(function (p) {
+      stink += '<g opacity="0">' + op('0;.9;0', D, p[1] + 's') + tr('0 0;-6 -46', D, p[1] + 's') +
+        L('M' + p[0] + ',118 q-6,-8 0,-16 t0,-16', '#7fae4c', 3) + '</g>';
+    });
+    var fly = '<g><animateMotion dur="1.6s" repeatCount="indefinite" path="M40,92 C70,70 70,120 40,104 C10,88 10,70 40,92 Z"/>' +
+      '<circle r="3" fill="' + INK + '"/><ellipse cx="-2" cy="-4" rx="3" ry="2" fill="#fff" stroke="' + OUT + '" stroke-width=".8"/><ellipse cx="3" cy="-4" rx="3" ry="2" fill="#fff" stroke="' + OUT + '" stroke-width=".8"/></g>';
+    var momo = '<g transform="translate(50 80)">' + side('momo', { legs: 'stand', tongue: false }) + '</g>';
+    var who = '<g>' + op('0;0;1;1;0', '4.8s', '0s', ' keyTimes="0;0.3;0.35;0.8;1"') + text(224, 52, 'who, me?', 18, '#9c3c20') + '</g>';
+    return svg(300, 190, s, frame(300, 190, momo + stink + fly + who, true), 'Momo looking innocent while stink lines rise from her rear');
+  };
+
+  // Hank's tricks: sit, spin, high five, ta-da; each command ticks off.
+  M.hankTricks = function (s) {
+    var D = '4.8s';
+    var spin = '<g transform="translate(100 0)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;-1 1;1 1;1 1" keyTimes="0;0.3;0.4;0.5;1" dur="' + D + '" repeatCount="indefinite"/>' +
+      '<g transform="translate(-100 0)">' + sitter('hank', { mood: 'open', tongue: false, noLegR: true }) +
+      showDuring(0, 0.55, D, P('M104,136 L104,186 Q104,193 110,193 L113,193 Q120,193 120,186 L120,132 Z', SCHEMES.hank.coat)) +
+      showDuring(0.55, 0.85, D, limb('M114,134 C128,120 138,104 144,88', SCHEMES.hank.coat, 13) + E(146, 84, 9, 8, SCHEMES.hank.coat)) +
+      showDuring(0.85, 1, D, P('M104,136 L104,186 Q104,193 110,193 L113,193 Q120,193 120,186 L120,132 Z', SCHEMES.hank.coat)) + '</g></g></g>';
+    var rows = [['বস · sit', 0.15], ['ঘোরো · spin', 0.45], ['high five', 0.65]], list = P('M194,64 L286,64 L286,150 L194,150 Z', '#fffaf1');
+    rows.forEach(function (r, i) {
+      var y = 90 + i * 22;
+      list += '<text x="214" y="' + y + '" font-family="Noto Serif Bengali, Inter, sans-serif" font-size="12" font-weight="600" fill="' + OUT + '">' + r[0] + '</text>' +
+        L('M200,' + (y - 9) + ' l9,0 l0,9 l-9,0 Z', OUT, 1.3) + showDuring(r[1], 0.98, D, L('M199,' + (y - 4) + ' l4,5 l9,-12', '#2e6e65', 2.6));
+    });
+    var taDa = showDuring(0.8, 0.98, D, text(240, 46, 'ta-da!', 20, '#c1502e'));
+    return svg(300, 210, s, frame(300, 210, '<g transform="translate(-6 8) scale(0.94)">' + spin + '</g>' + list + taDa, false), 'Hank performing tricks: sit, spin, high five', 14);
+  };
+
+  // Hank talks back: an empty bowl, a mouth that will not stop, three rotating complaints.
+  M.hankTalksBack = function (s) {
+    var D = '3.6s';
+    var mouth = scaleAround(100, 110, '1 0.2;1 1;1 0.3;1 1;1 0.2', '0.6s', E(100, 110, 8, 7, '#7a2e3a', 1.8));
+    var hank = '<g transform="translate(-8 14) scale(0.92)">' + sitter('hank', { mood: 'open', tongue: false }) + mouth + '</g>';
+    var bowl = P('M196,196 L262,196 L254,176 L204,176 Z', '#52678f') + E(229, 176, 25, 5, '#3f5275', 1.8) +
+      '<text x="229" y="192" font-family="Inter, sans-serif" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">HANK</text>';
+    function bubble(t, a, b) { return showDuring(a, b, D, P('M150,22 C150,6 286,6 286,22 C286,40 150,40 150,22 Z', '#fff', 2) + P('M164,36 L150,52 L178,38 Z', '#fff', 2) + '<text x="218" y="28" font-family="Fraunces, Noto Serif Bengali, Georgia, serif" font-weight="700" font-size="16" fill="#9c3c20" text-anchor="middle">' + t + '</text>'); }
+    var talk = bubble('AROO?', 0, 0.33) + bubble('WOO-woo-WOO!', 0.33, 0.66) + bubble('ঘেউ! ঘেউ!', 0.66, 1);
+    return svg(300, 210, s, frame(300, 210, hank + bowl + talk, false), 'Hank talking back beside his empty bowl', 8);
+  };
+
+  // The Home Defense Force: three faces in the window, barking at the intruder (a leaf).
+  M.houseDefense = function (s) {
+    var D = '3s', clip = nid('win');
+    var house = '<rect width="340" height="220" fill="#f4efe6"/>' + P('M20,92 L170,24 L320,92 Z', '#9c3c20') + P('M36,90 L304,90 L304,220 L36,220 Z', '#f6e7bd') +
+      L('M36,120 L304,120 M36,150 L304,150 M36,180 L304,180', '#e6cf9a', 2);
+    var win = '<rect x="62" y="98" width="216" height="86" rx="6" fill="#ddeeea"/>';
+    function head(kind, x, begin) {
+      return '<g>' + tr('0 30;0 0;0 0;0 30', D, begin, ' keyTimes="0;0.15;0.75;1"') + '<g>' + tr('0 0;0 -3;0 0', '0.3s') +
+        '<g transform="translate(' + x + ' 104) scale(0.4)">' + sitterHead(kind, 'complain') + '</g></g></g>';
+    }
+    var heads = '<defs><clipPath id="' + clip + '"><rect x="62" y="98" width="216" height="86" rx="6"/></clipPath></defs><g clip-path="url(#' + clip + ')">' +
+      head('momo', 66, '0s') + head('penny', 130, '-0.4s') + head('hank', 194, '-0.8s') + '</g>';
+    var frameBars = '<rect x="62" y="98" width="216" height="86" rx="6" fill="none" stroke="' + OUT + '" stroke-width="4"/>' + L('M170,98 L170,184', OUT, 4) + P('M56,184 L284,184 L288,194 L52,194 Z', '#fffaf1', 2.4);
+    var leaf = '<g><animateMotion dur="6s" repeatCount="indefinite" path="M-20,204 C60,190 120,214 180,200 C240,186 300,212 380,198"/>' +
+      '<g>' + rot([0, 360], 0, 0, '2s') + P('M-8,0 C-4,-8 4,-8 8,0 C4,8 -4,8 -8,0 Z', '#d9a62e', 1.6) + L('M-8,0 L8,0', '#9c6b45', 1.2) + '</g></g>';
+    function bork(t, x, y, b) { return '<g opacity="0">' + op('0;1;0', '1.2s', b) + text(x, y, t, 17, '#9c3c20') + '</g>'; }
+    var borks = bork('ঘেউ!', 54, 44, '0s') + bork('ঘেউ ঘেউ!', 170, 16, '-0.4s') + bork('BORK!', 290, 44, '-0.8s');
+    return svg(340, 220, s, frame(340, 220, house + win + heads + frameBars + leaf + borks, false), 'Momo, Penny and Hank defending the house from a leaf');
+  };
+
+  // Three faces in a row: the Pack's portrait (for buttons).
+  M.packFaces = function (s) {
+    return svg(390, 124, s, '<g transform="translate(-34 6)">' + sitterHead('momo', 'open') + '</g><g transform="translate(95 0)">' + sitterHead('penny', 'happy') + '</g>' +
+      '<g transform="translate(224 2)">' + sitterHead('hank', 'open') + '</g>', 'Momo, Penny and Hank', 0);
+  };
+
   M.recolor = recolor;
   M.schemes = SCHEMES;
-  M.poses = ['momoHappy', 'momoSeal', 'momoBall', 'pennyWise', 'pennyHappy', 'pennyNap', 'hankWise', 'hankBell', 'hankMuddy'];
-  M.scenes = ['momoWag', 'pennyWag', 'momoTailChase', 'momoChaseBall', 'packChase', 'wrestleCloud', 'pennyLegPush', 'momoTrustFall', 'pennyStretch', 'pennyGroomsMomo', 'hankPounce', 'neighborhoodWatch', 'momoAgility', 'pennyGuard', 'pennySlowMorning', 'hankSchedule', 'hankWoods', 'hankMom'];
+  M.poses = ['momoHappy', 'momoSeal', 'momoBall', 'pennyWise', 'pennyHappy', 'pennyNap', 'hankWise', 'hankBell', 'hankMuddy', 'packFaces'];
+  M.scenes = ['momoWag', 'pennyWag', 'momoTailChase', 'momoChaseBall', 'packChase', 'wrestleCloud', 'pennyLegPush', 'momoTrustFall', 'pennyStretch', 'pennyGroomsMomo', 'hankPounce', 'neighborhoodWatch', 'momoAgility', 'pennyGuard', 'pennySlowMorning', 'hankSchedule', 'hankWoods', 'hankMom', 'stickRelay', 'pennyDragon', 'momoSunbathe', 'momoWaterFear', 'momoTumble', 'momoStinky', 'hankTricks', 'hankTalksBack', 'houseDefense'];
   window.MASCOTS = M;
 })();

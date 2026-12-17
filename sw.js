@@ -1,5 +1,5 @@
 /* Bhasha Bondhu service worker. Bump VERSION whenever any app file changes. */
-var VERSION = 'bb-v3';
+var VERSION = 'bb-v4';
 var FONT_CACHE = 'bb-fonts-v1';
 var APP_FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'mascots.js',

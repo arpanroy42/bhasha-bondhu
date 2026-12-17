@@ -18,8 +18,8 @@ Live at **https://arpanroy42.github.io/bhasha-bondhu/** once GitHub Pages is swi
 | **Culture** | Kinship, adda, pujo, mishti, the wedding and more. |
 | **Family** | Build your Bengali family tree (his side, her side) and quiz yourself on kin terms. |
 | **Review** | Spaced repetition presented as a reality-TV series, plus free-flip cue cards. |
-| **Stats** | Streak, XP, heatmap, mastery per unit, 27 achievements, backup export/import. |
-| **Pup Corner** (Home) | Tap Momo, Penny or Hank for a scene and a joke. They also greet you by time of day, cheer practice streaks and notice when you've been away. |
+| **Stats** | Streak, XP, heatmap, mastery per unit, 30 achievements, backup export/import. |
+| **Pup Corner** (Home) | Tap Momo, Penny, Hank or the Pack for a scene and a joke (stick relays, dragon Penny, sunbathing Momo, Hank's tricks, the Home Defense Force). They greet you by time of day, cheer practice streaks, notice when you've been away, and say something new when you tap the dog in a speech bubble (Hank talks back if words are due). |
 
 ## Using it
 

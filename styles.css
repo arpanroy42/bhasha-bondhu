@@ -436,7 +436,7 @@ select {
 .hero-title { line-height: 1; }
 
 /* ---------- Pup Corner ---------- */
-.pup-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.pup-picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
 .pup-pick {
   display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; cursor: pointer;
   background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 6px 10px 6px 6px;
@@ -446,6 +446,7 @@ select {
 .pup-pick.active { border-color: var(--terracotta); background: #fff8f1; }
 .pup-pick small { display: block; color: var(--ink-muted); font-size: .78rem; line-height: 1.2; }
 .pup-pick .mascot svg { width: 64px; height: auto; }
+.pup-pick[data-pup="pack"] .mascot svg { width: 86px; }
 .pup-stage { text-align: center; min-height: 120px; }
 .pup-stage .scene svg { max-width: 100%; max-height: 240px; width: auto; height: auto; }
 .pup-stage .caption { max-width: 620px; margin: 8px auto 0; }
@@ -557,3 +558,11 @@ button, .btn, .choice, .chip, .pill, a { touch-action: manipulation; -webkit-tap
 .tour-dots i.on { background: var(--terracotta); width: 14px; }
 @media (max-width: 720px) { .tour-dots { display: none; } .tour-dog, .tour-dog svg { width: 60px; } }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
+
+/* Tappable host dogs (tap for a joke; Hank talks back) */
+button.host-dog { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+button.host-dog:focus-visible { outline: 3px solid var(--terracotta); outline-offset: 2px; }
+button.host-dog.boing .mascot { animation: boing .45s ease; }
+@keyframes boing { 0% { transform: scale(1); } 35% { transform: scale(1.12) rotate(-4deg); } 65% { transform: scale(.95) rotate(3deg); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { button.host-dog.boing .mascot { animation: none; } }
+.host-dog .mascot { display: inline-block; }
