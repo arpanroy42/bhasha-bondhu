@@ -107,7 +107,7 @@ window.DATA_LAB = {
     { a: { bn: 'পুল', r: 'pul', g: 'bridge' }, b: { bn: 'ফুল', r: 'phul', g: 'flower' }, contrast: 'p vs ph' }
   ],
   voiceHelp: [
-    '<b>iPhone / iPad:</b> Settings → Accessibility → Spoken Content → Voices → Bengali (বাংলা) → download a voice. Then reload this app.',
+    '<b>iPhone / iPad:</b> Settings → Accessibility → Spoken Content ("Read & Speak" on newer versions) → Voices → Bengali (বাংলা) → download a voice, the Enhanced one if it is offered. Then reload this app. Hearing nothing at all? Check the silent switch on the side of the phone.',
     '<b>Mac:</b> System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → Bengali. Restart the browser.',
     '<b>Android:</b> Settings → System → Languages → Text-to-speech → Google speech engine → Install voice data → Bengali (India).',
     '<b>Windows:</b> Settings → Time & language → Speech → Add voices → Bengali. Edge and Chrome pick it up after a restart.'

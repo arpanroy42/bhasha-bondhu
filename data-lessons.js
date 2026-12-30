@@ -4,14 +4,14 @@ window.DATA_LESSONS = [
   {
     id: 'greetings', emoji: '🙏', title: 'Greetings & politeness',
     desc: 'Hello, how are you, thank you — and why nobody says goodbye.',
-    host: { dog: 'momoHappy', text: 'Momo says: নমস্কার! Humans bow with hands; I bow with my whole front half. Same energy.' },
+    host: { dog: 'momoHappy', text: 'Momo says: nômoshkar! Humans bow with hands; I bow with my whole front half. Same energy.' },
     vocab: [
       { bn: 'নমস্কার', roman: 'nômoshkar', gloss: 'hello / greetings', nerd: {
         morph: 'নমস্ (bow, homage) + কার (making): literally "making a bow". Said with palms pressed together.',
         etym: 'Sanskrit namaskāra, from namas "bending, homage" + kāra "doing". The same namas is in namaste.',
         use: 'Works for hello AND for a formal farewell. Use it with elders and in-laws; with friends just jump to কেমন আছো?',
         bd: 'Marked as Hindu usage. Most Bangladeshis (and many West Bengal Muslims) greet with আসসালামু আলাইকুম assalamu alaikum.' } },
-      { bn: 'কেমন আছো?', roman: 'kemon achho?', gloss: 'how are you? (familiar)', nerd: {
+      { bn: 'কেমন আছো?', roman: 'kæmon achho?', gloss: 'how are you? (familiar)', nerd: {
         morph: 'কেমন "how, what kind" + আছ- "be, exist" + -ও (the তুমি ending). Swap the ending for rank: আছিস (তুই), আছেন (আপনি).',
         use: 'The default greeting between friends and partners. The expected answer is ভালো আছি, whatever the truth.' } },
       { bn: 'ভালো আছি', roman: 'bhalo achhi', gloss: "I'm well", nerd: {
@@ -44,8 +44,8 @@ window.DATA_LESSONS = [
         use: 'A warm way to part. See the capsule for why Bengali avoids a plain "goodbye".' } }
     ],
     sentences: [
-      { bn: ['নমস্কার,', 'কেমন', 'আছেন?'], roman: 'nômoshkar, kemon achhen?', gloss: 'Hello, how are you? (polite)',
-        x: [['নমস্কার', 'nômoshkar', 'greeting'], ['কেমন', 'kemon', 'how'], ['আছেন', 'achh- + -en', 'be + 2/3.POLITE']] },
+      { bn: ['নমস্কার,', 'কেমন', 'আছেন?'], roman: 'nômoshkar, kæmon achhen?', gloss: 'Hello, how are you? (polite)',
+        x: [['নমস্কার', 'nômoshkar', 'greeting'], ['কেমন', 'kæmon', 'how'], ['আছেন', 'achh- + -en', 'be + 2/3.POLITE']] },
       { bn: ['আমি', 'ভালো', 'আছি'], roman: 'ami bhalo achhi', gloss: "I'm well",
         x: [['আমি', 'ami', 'I'], ['ভালো', 'bhalo', 'good'], ['আছি', 'achh- + -i', 'be + 1st person']] },
       { bn: ['ঠিক', 'আছে'], roman: 'ṭhik achhe', gloss: "It's fine / OK",
@@ -59,7 +59,7 @@ window.DATA_LESSONS = [
   {
     id: 'pronouns', emoji: '👥', title: 'You & I — pronouns and formality',
     desc: 'Three ranks of "you", and a sentence with no "is".',
-    host: { dog: 'pennyWise', text: 'Penny notes: I am addressed as তুই, yet I am clearly the আপনি of this household. Learn the three ranks.' },
+    host: { dog: 'pennyWise', text: 'Penny notes: I am addressed as tui, yet I am clearly the apni of this household. Learn the three ranks.' },
     vocab: [
       { bn: 'আমি', roman: 'ami', gloss: 'I', nerd: {
         etym: 'Descends from a Middle Indo-Aryan PLURAL (amhe "we"). Bengali "I" began life as a royal "we".',
@@ -99,8 +99,8 @@ window.DATA_LESSONS = [
         x: [['আমার', 'ami + -r', 'I + GENITIVE'], ['নাম', 'nam', 'name'], ['ম্যাগি', 'Maggie', '(name) — no verb!']] },
       { bn: ['সে', 'আমার', 'বন্ধু'], roman: 'she amar bondhu', gloss: 'He/she is my friend',
         x: [['সে', 'she', 'he/she'], ['আমার', 'ami + -r', 'my'], ['বন্ধু', 'bondhu', 'friend']] },
-      { bn: ['আপনি', 'কেমন', 'আছেন?'], roman: 'apni kemon achhen?', gloss: 'How are you? (respectful)',
-        x: [['আপনি', 'apni', 'you.RESP'], ['কেমন', 'kemon', 'how'], ['আছেন', 'achh- + -en', 'be + RESPECTFUL']] }
+      { bn: ['আপনি', 'কেমন', 'আছেন?'], roman: 'apni kæmon achhen?', gloss: 'How are you? (respectful)',
+        x: [['আপনি', 'apni', 'you.RESP'], ['কেমন', 'kæmon', 'how'], ['আছেন', 'achh- + -en', 'be + RESPECTFUL']] }
     ],
     nerdCapsule: { title: 'The zero copula',
       body: '<p>In the present tense Bengali simply leaves out "is": <b class="bn">আমার নাম ম্যাগি</b> is literally "my name Maggie". Russian, Arabic, Hungarian and Sanskrit do the same. Equational sentences (X = Y) need no verb at all.</p><p>The verb <b class="bn">আছে</b> <i>achhe</i> is not "is" in this sense: it means "exists, is present, is located" — <b class="bn">মা বাড়িতে আছেন</b> "Mother is at home". And in the past and future the equation verb reappears as <b class="bn">ছিল</b> <i>chhilo</i> "was" and <b class="bn">হবে</b> <i>hôbe</i> "will be".</p><p>Rule of thumb: <em>X is Y</em> → no verb. <em>X is (somewhere / in some state)</em> → আছে.</p>' }
@@ -108,7 +108,7 @@ window.DATA_LESSONS = [
   {
     id: 'family', emoji: '👪', title: 'Family & kinship',
     desc: 'Mothers, fathers, older siblings — and the all-important in-laws.',
-    host: { dog: 'pennyWise', text: 'Penny advises: memorize your in-law words. The dog who knows শাশুড়ি from শালী gets the extra রুটি.' },
+    host: { dog: 'pennyWise', text: 'Penny advises: memorize your in-law words. The dog who knows shashuṛi from shali gets the extra ruṭi.' },
     vocab: [
       { bn: 'মা', roman: 'ma', gloss: 'mother', nerd: {
         etym: 'Sanskrit mātṛ → Prakrit māā → মা.', cog: 'English mother, Latin mater, Greek mētēr (PIE *méh₂tēr).',
@@ -128,7 +128,7 @@ window.DATA_LESSONS = [
       { bn: 'বোন', roman: 'bon', gloss: 'sister', nerd: {
         etym: 'Sanskrit bhaginī → Prakrit bahiṇī → বোন — the gh and i wore away over two thousand years.',
         use: 'Younger sister in practice; older sisters are দিদি.' } },
-      { bn: 'শ্বশুর', roman: 'shôshur', gloss: 'father-in-law', nerd: {
+      { bn: 'শ্বশুর', roman: 'shoshur', gloss: 'father-in-law', nerd: {
         etym: 'Sanskrit śvaśura.', cog: 'Latin socer, Old English swēor, German Schwiegervater — PIE *swéḱuros.',
         use: 'You never call him this to his face: you call him বাবা.' } },
       { bn: 'শাশুড়ি', roman: 'shashuṛi', gloss: 'mother-in-law', nerd: {
@@ -148,8 +148,8 @@ window.DATA_LESSONS = [
         x: [['আমার', 'ami + -r', 'my'], ['মা', 'ma', 'mother'], ['ভালো', 'bhalo', 'well'], ['আছেন', 'achh- + -en', 'be + RESPECTFUL']] },
       { bn: ['সে', 'আমার', 'দিদি'], roman: 'she amar didi', gloss: "She's my older sister",
         x: [['সে', 'she', 'she'], ['আমার', 'ami + -r', 'my'], ['দিদি', 'didi', 'older sister']] },
-      { bn: ['তোমার', 'পরিবার', 'কেমন', 'আছে?'], roman: 'tomar poribar kemon achhe?', gloss: 'How is your family?',
-        x: [['তোমার', 'tumi + -r', 'your'], ['পরিবার', 'poribar', 'family'], ['কেমন', 'kemon', 'how'], ['আছে', 'achh- + -e', 'be + 3rd person']] }
+      { bn: ['তোমার', 'পরিবার', 'কেমন', 'আছে?'], roman: 'tomar poribar kæmon achhe?', gloss: 'How is your family?',
+        x: [['তোমার', 'tumi + -r', 'your'], ['পরিবার', 'poribar', 'family'], ['কেমন', 'kæmon', 'how'], ['আছে', 'achh- + -e', 'be + 3rd person']] }
     ],
     nerdCapsule: { title: 'A language that counts your uncles',
       body: '<p>English has one "uncle". Bengali has at least five: <b class="bn">জেঠু</b> (father\'s older brother), <b class="bn">কাকা</b> (father\'s younger brother), <b class="bn">মামা</b> (mother\'s brother), <b class="bn">মেসো</b> (mother\'s sister\'s husband) and <b class="bn">পিসেমশাই</b> (father\'s sister\'s husband). Each term encodes <em>side</em> (mother\'s or father\'s), <em>relative age</em>, and whether the link is by blood or marriage.</p><p>Anthropologists call this a <em>descriptive</em> kinship system. It mattered in a world of joint families, where who sat where, who inherited what and who could tease whom was settled by these words.</p><p>Practical upshot: you will rarely use names for elders. You will use the relationship. Build your own tree in the <b>Family</b> section and the app will quiz you on it.</p>' }
@@ -207,7 +207,7 @@ window.DATA_LESSONS = [
   {
     id: 'love', emoji: '❤️', title: 'Love & home life',
     desc: 'I love you, I miss you, you are beautiful — the essentials.',
-    host: { dog: 'momoHappy', text: 'Momo confirms: ভালোবাসা means love. I know this because I hear it constantly while being a good girl.' },
+    host: { dog: 'momoHappy', text: 'Momo confirms: bhalobasha means love. I know this because I hear it constantly while being a good girl.' },
     vocab: [
       { bn: 'ভালোবাসা', roman: 'bhalobasha', gloss: 'love', nerd: {
         morph: 'ভালো "good" + বাসা "to feel, consider": to love is "to feel good about". Verb: ভালোবাসি "I love".',
@@ -244,7 +244,7 @@ window.DATA_LESSONS = [
     sentences: [
       { bn: ['আমি', 'তোমাকে', 'ভালোবাসি'], roman: 'ami tomake bhalobashi', gloss: 'I love you',
         x: [['আমি', 'ami', 'I'], ['তোমাকে', 'tumi + -ke', 'you.FAM + OBJECTIVE'], ['ভালোবাসি', 'bhalobash- + -i', 'love + 1st person']] },
-      { bn: ['তোমাকে', 'মনে', 'পড়ছে'], roman: 'tomake mone pôṛchhe', gloss: 'I miss you (lit. "you keep falling into mind")',
+      { bn: ['তোমাকে', 'মনে', 'পড়ছে'], roman: 'tomake mone poṛchhe', gloss: 'I miss you (lit. "you keep falling into mind")',
         x: [['তোমাকে', 'tumi + -ke', 'you + OBJECTIVE'], ['মনে', 'mon + -e', 'mind + LOCATIVE "in"'], ['পড়ছে', 'pôṛ- + -chhe', 'fall + PRESENT CONTINUOUS.3']] },
       { bn: ['তুমি', 'খুব', 'সুন্দর'], roman: 'tumi khub shundor', gloss: 'You are very beautiful',
         x: [['তুমি', 'tumi', 'you.FAM'], ['খুব', 'khub', 'very'], ['সুন্দর', 'shundor', 'beautiful (no "are")']] },
@@ -287,7 +287,7 @@ window.DATA_LESSONS = [
         use: 'Weather and events "happen": বৃষ্টি হচ্ছে "rain is happening".' } }
     ],
     sentences: [
-      { bn: ['আমি', 'বাংলা', 'বলতে', 'পারি'], roman: 'ami bangla bôlte pari', gloss: 'I can speak Bengali',
+      { bn: ['আমি', 'বাংলা', 'বলতে', 'পারি'], roman: 'ami bangla bolte pari', gloss: 'I can speak Bengali',
         x: [['আমি', 'ami', 'I'], ['বাংলা', 'bangla', 'Bengali'], ['বলতে', 'bôl- + -te', 'speak + INFINITIVE'], ['পারি', 'par- + -i', 'can + 1st person']] },
       { bn: ['আমি', 'চা', 'চাই'], roman: 'ami cha chai', gloss: 'I want tea',
         x: [['আমি', 'ami', 'I'], ['চা', 'cha', 'tea'], ['চাই', 'cha- + -i', 'want + 1st person']] },
@@ -302,7 +302,7 @@ window.DATA_LESSONS = [
   {
     id: 'numbers', emoji: '🕐', title: 'Numbers, time & days',
     desc: 'Counting, telling time, and a word that means both yesterday and tomorrow.',
-    host: { dog: 'pennyWise', text: 'Penny counts her toys daily: এক, দুই, তিন… all mine (আমার).' },
+    host: { dog: 'pennyWise', text: 'Penny counts her toys daily: æk, dui, tin… all mine (amar).' },
     vocab: [
       { bn: 'এক', roman: 'æk', gloss: '1', nerd: { etym: 'Sanskrit eka.', morph: 'With classifier: একটা ækṭa "one (thing)", also used as "a/an".' } },
       { bn: 'দুই', roman: 'dui', gloss: '2', nerd: { etym: 'Sanskrit dvi.', cog: 'English two, twin; Latin duo (PIE *dwóh₁).', morph: 'Counted form: দুটো duṭo "two (things)".' } },
@@ -345,7 +345,7 @@ window.DATA_LESSONS = [
   {
     id: 'animals', emoji: '🐾', title: 'Animals & the pack',
     desc: 'Dogs, cats, tigers — and every command Momo pretends not to know.',
-    host: { dog: 'momoBall', text: "Momo's own unit! Learn বোস and she will consider sitting. Learn আয় and she will definitely consider it." },
+    host: { dog: 'momoBall', text: "Momo's own unit! Learn bosh and she will consider sitting. Learn ay and she will definitely consider it." },
     vocab: [
       { bn: 'কুকুর', roman: 'kukur', gloss: 'dog', nerd: { etym: 'Sanskrit kukkura, likely imitative of barking.', use: 'Street dogs are নেড়ি কুকুর neṛi kukur — Kolkata\'s semi-official neighbourhood watch.' } },
       { bn: 'বেড়াল', roman: 'beṛal', gloss: 'cat', nerd: { etym: 'Sanskrit biḍāla.', use: 'Also বিড়াল biṛal, especially in Bangladesh.' } },
@@ -359,7 +359,7 @@ window.DATA_LESSONS = [
       { bn: 'আয়!', roman: 'ay!', gloss: 'come!', nerd: { morph: 'তুই imperative of আসা "come". তুমি: এসো esho; আপনি: আসুন ashun.' } },
       { bn: 'দাঁড়া!', roman: 'dãṛa!', gloss: 'stay!', nerd: { morph: 'তুই imperative of দাঁড়ানো "stand, wait". Literally "stand!". তুমি: দাঁড়াও.' } },
       { bn: 'ছাড়!', roman: 'chhaṛ!', gloss: 'drop it!', nerd: { morph: 'তুই imperative of ছাড়া "release, let go". Also "let it go, forget it": ছাড় তো!' } },
-      { bn: 'চল!', roman: 'chol!', gloss: "let's go / walkies!", nerd: { morph: 'তুই imperative of চলা "move, go". চলো (তুমি) is the everyday "let\'s go!".', use: 'The single most exciting word in Momo\'s vocabulary.' } },
+      { bn: 'চল!', roman: 'chôl!', gloss: "let's go / walkies!", nerd: { morph: 'তুই imperative of চলা "move, go". চলো (তুমি) is the everyday "let\'s go!".', use: 'The single most exciting word in Momo\'s vocabulary.' } },
       { bn: 'ভালো মেয়ে!', roman: 'bhalo meye!', gloss: 'good girl!', nerd: { morph: 'ভালো "good" + মেয়ে "girl, daughter".' } }
     ],
     sentences: [
@@ -373,7 +373,7 @@ window.DATA_LESSONS = [
         x: [['কুকুরটা', 'kukur + -ṭa', 'dog + THE'], ['লেজ', 'lej', 'tail'], ['নাড়ছে', 'naṛ- + -chhe', 'shake + PRES.CONT.3']] },
       { bn: ['বোস!', 'খাবার', 'চাই?'], roman: 'bosh! khabar chai?', gloss: 'Sit! Want food?',
         x: [['বোস', 'bos', 'sit! (তুই)'], ['খাবার', 'kha- + -bar', 'eat + THING-FOR = food'], ['চাই', 'cha- + -i', 'want']] },
-      { bn: ['পেনি', 'খেলনা', 'পাহারা', 'দিচ্ছে'], roman: 'Peni khelna pahara dichchhe', gloss: 'Penny is guarding the toys',
+      { bn: ['পেনি', 'খেলনা', 'পাহারা', 'দিচ্ছে'], roman: 'Peni khælna pahara dichchhe', gloss: 'Penny is guarding the toys',
         x: [['পেনি', 'Peni', 'Penny'], ['খেলনা', 'khel- + -na', 'play + THING = toy'], ['পাহারা', 'pahara', 'guard (noun)'], ['দিচ্ছে', 'di- + -chchhe', 'give + PRES.CONT.3']] }
     ],
     nerdCapsule: { title: 'Dog commands are তুই imperatives',
@@ -382,7 +382,7 @@ window.DATA_LESSONS = [
   {
     id: 'outdoors', emoji: '🏞️', title: 'The outdoors: Maine to Bengal',
     desc: 'Rain, snow, rivers, forests — and six seasons instead of four.',
-    host: { dog: 'momoHappy', text: "Momo announces: চল! It is walk o'clock. It is ALWAYS walk o'clock." },
+    host: { dog: 'momoHappy', text: "Momo announces: chôl! It is walk o'clock. It is ALWAYS walk o'clock." },
     vocab: [
       { bn: 'রোদ', roman: 'rod', gloss: 'sunshine', nerd: { use: 'Sunlight on the ground, not the sun itself (সূর্য shurjo). রোদে শুয়ে থাকা "lying in the sun" — Penny\'s profession.' } },
       { bn: 'বৃষ্টি', roman: 'brishṭi', gloss: 'rain', nerd: { etym: 'Sanskrit vṛṣṭi.', use: 'Rain "happens": বৃষ্টি হচ্ছে. Rain in Bengali poetry is always romantic, never an inconvenience.' } },
@@ -401,7 +401,7 @@ window.DATA_LESSONS = [
       { bn: 'ঋতু', roman: 'ritu', gloss: 'season', nerd: { etym: 'Sanskrit ṛtu "fixed time, season".', cog: 'Related to ṛta "cosmic order" and possibly English rite, ritual.', morph: 'ঋ is a vowel letter pronounced ri.' } }
     ],
     sentences: [
-      { bn: ['আজ', 'বৃষ্টি', 'হচ্ছে'], roman: 'aj brishṭi hôchchhe', gloss: "It's raining today (lit. rain is happening)",
+      { bn: ['আজ', 'বৃষ্টি', 'হচ্ছে'], roman: 'aj brishṭi hochchhe', gloss: "It's raining today (lit. rain is happening)",
         x: [['আজ', 'aj', 'today'], ['বৃষ্টি', 'brishṭi', 'rain'], ['হচ্ছে', 'hô- + -chchhe', 'happen + PRES.CONT.3']] },
       { bn: ['চলো,', 'হাঁটতে', 'যাই'], roman: 'chôlo, hãṭte jai', gloss: "Let's go for a walk",
         x: [['চলো', 'chôl- + -o', "go + IMPERATIVE.FAM (let's)"], ['হাঁটতে', 'hãṭ- + -te', 'walk + INFINITIVE (purpose)'], ['যাই', 'ja- + -i', 'go + 1st person']] },
@@ -420,7 +420,7 @@ window.DATA_LESSONS = [
   {
     id: 'foodbridge', emoji: '🍝', title: 'The menu decoder',
     desc: 'Tastes, staples and dishes — from pasta night to a Bengali thali.',
-    host: { dog: 'pennyWise', text: 'Penny supervises both kitchens, Italian and Bengali. Drop rates during রান্না: excellent in each cuisine.' },
+    host: { dog: 'pennyWise', text: 'Penny supervises both kitchens, Italian and Bengali. Drop rates during ranna: excellent in each cuisine.' },
     vocab: [
       { bn: 'ঝাল', roman: 'jhal', gloss: 'spicy', nerd: { use: 'The essential restaurant word: কম ঝাল "less spicy". "A little" ঝাল in Kolkata is a lot in Maine.' } },
       { bn: 'মিষ্টি', roman: 'mishṭi', gloss: 'sweet', nerd: { use: 'Bengalis put a pinch of sugar in savoury dishes too — a West Bengal signature that East Bengal (BD) cooks tease about.' } },
@@ -441,11 +441,11 @@ window.DATA_LESSONS = [
     sentences: [
       { bn: ['আমি', 'বেশি', 'ঝাল', 'খেতে', 'পারি', 'না'], roman: 'ami beshi jhal khete pari na', gloss: "I can't eat very spicy food",
         x: [['আমি', 'ami', 'I'], ['বেশি', 'beshi', 'much, too'], ['ঝাল', 'jhal', 'spicy'], ['খেতে', 'kha- + -te', 'eat + INFINITIVE'], ['পারি', 'par- + -i', 'can + 1st'], ['না', 'na', 'not']] },
-      { bn: ['ম্যাগি', 'পাস্তা', 'রান্না', 'করছে'], roman: 'Maggie pasta ranna kôrchhe', gloss: 'Maggie is cooking pasta',
+      { bn: ['ম্যাগি', 'পাস্তা', 'রান্না', 'করছে'], roman: 'Maggie pasta ranna korchhe', gloss: 'Maggie is cooking pasta',
         x: [['ম্যাগি', 'Maggie', 'Maggie'], ['পাস্তা', 'pasta', 'pasta'], ['রান্না', 'ranna', 'cooking (noun)'], ['করছে', 'kôr- + -chhe', 'do + PRES.CONT.3']] },
       { bn: ['আর', 'একটু', 'দাও'], roman: 'ar ekṭu dao', gloss: 'Give (me) a little more',
         x: [['আর', 'ar', 'more'], ['একটু', 'æk + -ṭu', 'one + little bit'], ['দাও', 'da- + -o', 'give + IMPERATIVE.FAM']] },
-      { bn: ['খুব', 'মিষ্টি', 'হয়েছে!'], roman: 'khub mishṭi hôyechhe!', gloss: 'It turned out very sweet!',
+      { bn: ['খুব', 'মিষ্টি', 'হয়েছে!'], roman: 'khub mishṭi hoyechhe!', gloss: 'It turned out very sweet!',
         x: [['খুব', 'khub', 'very'], ['মিষ্টি', 'mishṭi', 'sweet'], ['হয়েছে', 'hô- + -yechhe', 'become + PRESENT PERFECT.3']] },
       { bn: ['তুমি', 'কি', 'চিংড়ি', 'খাবে?'], roman: 'tumi ki chingṛi khabe?', gloss: 'Will you have shrimp?',
         x: [['তুমি', 'tumi', 'you.FAM'], ['কি', 'ki', 'YES/NO QUESTION'], ['চিংড়ি', 'chingṛi', 'shrimp'], ['খাবে', 'kha- + -be', 'eat + FUTURE.2']] },

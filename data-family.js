@@ -14,7 +14,7 @@ window.DATA_FAMILY = {
     { gen: 1, title: 'Children' }
   ],
   relations: [
-    { id: 'shoshur', group: 'parents', gen: -1, side: 'his', en: "Arpan's father", bn: 'শ্বশুর', roman: 'shôshur', address: 'বাবা baba',
+    { id: 'shoshur', group: 'parents', gen: -1, side: 'his', en: "Arpan's father", bn: 'শ্বশুর', roman: 'shoshur', address: 'বাবা baba',
       note: 'From Sanskrit śvaśura, cognate with Latin socer and Old English swēor. Tip: call him বাবা from day one — it is the warmest thing you can do.' },
     { id: 'shashuri', group: 'parents', gen: -1, side: 'his', en: "Arpan's mother", bn: 'শাশুড়ি', roman: 'shashuṛi', address: 'মা ma',
       note: 'Sanskrit śvaśrū, Latin socrus. Tip: ask her to teach you one family recipe; it is the fastest route to her heart.' },
@@ -53,7 +53,7 @@ window.DATA_FAMILY = {
     { id: 'mashi', group: 'uncles', gen: -1, side: 'his', en: "Arpan's mother's sister", bn: 'মাসি', roman: 'mashi', address: 'মাসি mashi',
       note: 'Formal মাসিমা — also how you address any friend\'s mother. Her husband is মেসো / মেসোমশাই.' },
 
-    { id: 'her-father', group: 'yours', gen: -1, side: 'hers', en: 'Your father', bn: 'শ্বশুরমশাই', roman: 'shôshurmôshai', address: 'Arpan adds মশাই',
+    { id: 'her-father', group: 'yours', gen: -1, side: 'hers', en: 'Your father', bn: 'শ্বশুরমশাই', roman: 'shoshurmôshai', address: 'Arpan adds মশাই',
       note: 'For Arpan, your father is his শ্বশুর — with the extra-respectful -মশাই. Arpan will probably call him by a title (or "Dad", which Bengali sons-in-law find thrilling).' },
     { id: 'her-mother', group: 'yours', gen: -1, side: 'hers', en: 'Your mother', bn: 'শাশুড়ি', roman: 'shashuṛi', address: "Arpan's শাশুড়ি",
       note: 'Bengali sons-in-law (জামাই) are famously spoiled by their শাশুড়ি — there is even a festival for it, জামাইষষ্ঠী.' },

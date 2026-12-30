@@ -113,7 +113,7 @@ window.DATA_PUPS = {
     // When tapped while words are due for review: Hank talks back
     talkBack: [
       'AROO? You have {n} waiting and you are tapping Hank? Hank will not be distracted. Hank is very distractible. Do your review.',
-      'Hank says: কেন (kenô, why)? Why are {n} still waiting? He has asked twice. He will ask again in a louder voice.',
+      'Hank says: কেন (kæno, why)? Why are {n} still waiting? He has asked twice. He will ask again in a louder voice.',
       'WOO-woo-WOO. That is Hank for "{n} are due and the schedule is not a suggestion". He would also accept a treat.'
     ],
     // When tapped otherwise
