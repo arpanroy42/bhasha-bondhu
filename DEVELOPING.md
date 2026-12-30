@@ -27,7 +27,7 @@ only registers over http/https.
 | `animations-preview.html` | Gallery of every pose and scene, for mascot work. |
 | `SPEC.md` | The full product spec (v3.7). Section numbers are referenced below. |
 
-Script order matters: `data-script, data-lessons, data-grammar, data-roots, data-culture, data-lab, data-family, data-pups, mascots, app`.
+Script order matters: `data-script, data-script-path, data-lessons, data-levels, data-grammar, data-roots, data-culture, data-lab, data-family, data-pups, mascots, app`.
 
 ## State
 
@@ -54,6 +54,13 @@ sessions and The Series grade words; **Cue Cards never touch SRS**.
   An X-ray `x` must have one entry per word in `bn`.
 - **Romanization** (SPEC §1): ô for the inherent vowel, æ for the "cat" vowel, dot-under for retroflex, tilde for nasal.
   Typed answers are lenient: case- and diacritic-insensitive, one typo allowed, `/` separates alternatives.
+- **Levels** (`data-levels.js`): `DATA_LEVELS[unitId] = {2:{words,sentences}, 3:{...}, talk:{title,lines,quiz}}`, merged into the
+  unit by `units()`. Level 2 and 3 words are APPENDED to `vocab`, because saved progress is keyed by `unit:index`: never reorder.
+  `DATA_PICTURES` holds one emoji per level 1 word. Practice args: `unit`, `unit:level:step`, `unit:level:check`, `unit:talk`.
+- **Script path** (`data-script-path.js`): letters per step, then words that use only letters already met.
+- **Sound** (`speak(text, slow)` in `app.js`): a recording for that text wins, then the best device voice. `a|b` says two things with a
+  pause. `spoken()` joins ড় ঢ় য় into single characters first: some engines drop the vowel after the two-part form (বিয়ে → "bee").
+  Recordings are in IndexedDB (`bhasha-bondhu-voice`), not in the Stats export; Sound & voice has its own file export/import.
 - **Verbs** (`data-lab.js`): rule-based engine with low/high/perfective stems and C/V root classes. Irregular
   cells go in `over`. After editing verbs, run the self-test in the browser console:
 

@@ -10,15 +10,16 @@ Live at **https://arpanroy42.github.io/bhasha-bondhu/** once GitHub Pages is swi
 
 | Section | What it does |
 |---|---|
-| **Script School** | Every vowel, consonant, vowel sign (kar), conjunct and digit. Tap to hear. |
-| **Lessons** | 10 units, from greetings to the menu decoder. Each word has a *nerd panel* (morphology, etymology, cognates, usage, Bangladesh) and each sentence has an X-ray. Practice sessions mix multiple choice, typing, listening and sentence building. |
+| **Script School** | Reading, on its own track: 15 small steps of a few letters each, with picture words, finger tracing and real words to read. The full letter reference is below it. |
+| **Lessons** | Speaking first: 10 topics, each with three levels (five new words at a time) and a level 4 conversation. Words are taught with pictures, sound and English spelling; Bengali letters stay hidden unless "Show Bengali letters" is on. Test out of a level you already know. Each word still has a *nerd panel* and each sentence an X-ray. |
 | **Lab** | Hank's verb conjugator (16 verbs × 5 persons × 8 tenses), a conjunct trainer and minimal-pair listening. |
 | **Grammar Atlas** | 8 short articles on how Bengali actually works. |
 | **Word Roots** | Etymology chains from Proto-Indo-European to Portuguese loans. |
 | **Culture** | Kinship, adda, pujo, mishti, the wedding and more. |
 | **Family** | Build your Bengali family tree (his side, her side) and quiz yourself on kin terms. |
 | **Review** | Spaced repetition presented as a reality-TV series, plus free-flip cue cards. |
-| **Stats** | Streak, XP, heatmap, mastery per unit, 30 achievements, backup export/import. |
+| **Sound & voice** | Choose and slow down the device voice, hear the vowels one by one, or record a real voice. Recordings stay on the device and move to another phone as a file; they are never part of this site. |
+| **Stats** | Streak, XP, heatmap, mastery per unit, 33 achievements, backup export/import. |
 | **Pup Corner** (Home) | Tap Momo, Penny, Hank or the Pack for a scene and a joke (stick relays, dragon Penny, sunbathing Momo, Hank's tricks, the Home Defense Force). They greet you by time of day, cheer practice streaks, notice when you've been away, and say something new when you tap the dog in a speech bubble (Hank talks back if words are due). |
 
 ## Using it

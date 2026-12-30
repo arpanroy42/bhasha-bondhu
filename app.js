@@ -22,7 +22,11 @@
     },
     practicedUnits: {},     // unitId: number of finished sessions
     pup: { bestRun: 0, early: false, late: false, cameBack: false, hours: {}, met: {}, taps: 0 },  // hours: "20": [dateKeys]
-    tour: { done: false }
+    tour: { done: false },
+    settings: { script: false, voice: '', rate: 0.75 },  // script: show Bengali letters in lessons
+    unlocked: {},           // unitId: highest level opened early by passing a level check
+    talks: {},              // unitId: true once its conversation is finished
+    scriptSteps: {}         // Script School step index: true
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -85,7 +89,7 @@
    * 3. ROUTER
    * ===================================================================== */
   var views = {};
-  var NAV_PARENT = { unit: 'lessons', practice: 'lessons', article: 'grammar', culturearticle: 'culture' };
+  var NAV_PARENT = { voice: 'home', unit: 'lessons', practice: 'lessons', article: 'grammar', culturearticle: 'culture' };
   var FOCUS_VIEWS = ['practice'];   // phone: hide the tab bar so the exercise has the whole screen
 
   /* Phone "More" sheet */
@@ -119,9 +123,10 @@
     $all('#nav button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-view') === navName); });
     var tabName = ['home', 'lessons', 'review', 'lab'].indexOf(navName) >= 0 ? navName : 'more';
     $all('#tabbar [data-tab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === tabName); });
-    document.body.classList.toggle('focus-mode', FOCUS_VIEWS.indexOf(current.view) >= 0);
+    document.body.classList.toggle('focus-mode', FOCUS_VIEWS.indexOf(current.view) >= 0 || (current.view === 'script' && current.arg != null));
     closeSheet();
     stopSpeech();
+    if (recorder && recorder.state === 'recording') recorder.stop();
     app.innerHTML = '';
     window.scrollTo(0, 0);
     // A fresh container per render so listeners never accumulate across views.
@@ -183,46 +188,190 @@
   /* =====================================================================
    * 5. SPEECH
    * ===================================================================== */
+  /* What gets said, best source first: a clip recorded on (or imported to) this device, then the
+   * device's own Bengali voice.
+   * IMPORTANT: য় ড় ঢ় are stored in the data as two characters (letter + dot, the normalized Unicode
+   * form). Some speech engines mishandle that form and drop the vowel after it, so বিয়ে biye came out
+   * as "bee". spoken() joins them before anything is said, except য় with no vowel after it (সময়,
+   * কোথায়), where the joined form makes the same engines add an "o" that is not there. */
+  function joined(t) {
+    return String(t).replace(/\u09af\u09bc/g, '\u09df').replace(/\u09a1\u09bc/g, '\u09dc').replace(/\u09a2\u09bc/g, '\u09dd');
+  }
+  function spoken(t) { return joined(t).replace(/\u09df(?![\u09be-\u09cc])/g, '\u09af\u09bc').trim(); }
+  function clipKey(t) { return joined(t).replace(/[!?।,."“”]/g, '').replace(/\s+/g, ' ').trim(); }
+
+  var clips = {};          // clipKey: Blob, kept in memory so playback starts inside the tap
+  var clipDB = null;
+  function openClips(done) {
+    try {
+      var rq = indexedDB.open('bhasha-bondhu-voice', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('clips'); };
+      rq.onerror = function () { if (done) done(); };
+      rq.onsuccess = function () {
+        clipDB = rq.result;
+        var c = clipDB.transaction('clips').objectStore('clips').openCursor();
+        c.onsuccess = function () {
+          var cur = c.result;
+          if (cur) { clips[cur.key] = cur.value; cur.continue(); } else { refreshSpeakButtons(); if (done) done(); }
+        };
+        c.onerror = function () { if (done) done(); };
+      };
+    } catch (e) { if (done) done(); }
+  }
+  // Calls back with true only once the clip is really stored.
+  function saveClip(text, blob, done) {
+    var k = clipKey(text);
+    if (!clipDB) { if (done) done(false); return; }
+    var tx = clipDB.transaction('clips', 'readwrite');
+    if (blob) tx.objectStore('clips').put(blob, k); else tx.objectStore('clips').delete(k);
+    tx.oncomplete = function () { if (blob) clips[k] = blob; else delete clips[k]; if (done) done(true); };
+    tx.onabort = function () { if (done) done(false); };
+  }
+
   var bnVoice = null;
+  function bnVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    return (window.speechSynthesis.getVoices() || []).filter(function (x) { return /^bn/i.test(x.lang); });
+  }
+  function voiceScore(v) {
+    return (v.name === state.settings.voice ? 100 : 0) + (/IN/i.test(v.lang) ? 4 : 0) +
+      (/premium|enhanced|natural|neural|online|google/i.test(v.name + ' ' + v.voiceURI) ? 3 : 0) - (/compact|espeak/i.test(v.name + ' ' + v.voiceURI) ? 3 : 0);
+  }
   function findVoice() {
-    if (!('speechSynthesis' in window)) return null;
-    var voices = window.speechSynthesis.getVoices() || [];
-    var v = voices.filter(function (x) { return /^bn/i.test(x.lang); });
-    bnVoice = v.find(function (x) { return /IN/i.test(x.lang); }) || v[0] || null;
+    bnVoice = bnVoices().sort(function (a, b) { return voiceScore(b) - voiceScore(a); })[0] || null;
     return bnVoice;
   }
   function hasVoice() { return !!(bnVoice || findVoice()); }
+  function canSay(text) { return hasVoice() || String(text).split('|').every(function (p) { return clips[clipKey(p)]; }); }
   if ('speechSynthesis' in window) {
     findVoice();
     try {
-      window.speechSynthesis.addEventListener('voiceschanged', function () {
-        var had = !!bnVoice; findVoice();
-        if (!had && bnVoice) $all('.speak-btn').forEach(enableSpeakButton);
-      });
+      window.speechSynthesis.addEventListener('voiceschanged', function () { findVoice(); refreshSpeakButtons(); });
     } catch (e) { /* old Safari */ }
   }
-  function speak(text) {
-    if (!hasVoice()) return false;
+
+  var sayRun = 0, nowPlaying = null, nowUtter = null;
+  // "a|b|c" says the parts one after another with a pause between them.
+  function speak(text, slow) {
+    if (!canSay(text)) return false;
+    var wasTalking = 'speechSynthesis' in window && window.speechSynthesis.speaking;
+    stopSpeech();
+    var my = sayRun, parts = String(text).split('|');
+    function next(i) {
+      if (my !== sayRun || i >= parts.length) return;
+      sayOne(parts[i], slow, function () { setTimeout(function () { next(i + 1); }, 260); });
+    }
+    if (wasTalking) setTimeout(function () { next(0); }, 60); else next(0);  // Chrome drops speech queued right after cancel()
+    return true;
+  }
+  function sayOne(text, slow, done) {
+    var blob = clips[clipKey(text)];
+    if (blob) {
+      var url = URL.createObjectURL(blob), a = new Audio(url), over = false;
+      var end = function () { if (over) return; over = true; URL.revokeObjectURL(url); done(); };
+      nowPlaying = a;
+      a.preservesPitch = a.webkitPreservesPitch = true;
+      a.playbackRate = slow ? 0.7 : 1;
+      a.onended = end;
+      a.onerror = function () { if (over) return; over = true; URL.revokeObjectURL(url); sayDevice(text, slow, done); };
+      var p = a.play();
+      if (p && p.catch) p.catch(function () { end(); });
+      return;
+    }
+    sayDevice(text, slow, done);
+  }
+  function sayDevice(text, slow, done) {
+    if (!hasVoice()) return;
     try {
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.voice = bnVoice; u.lang = bnVoice.lang; u.rate = 0.85;
+      var t = spoken(text), u = new SpeechSynthesisUtterance(t);
+      // One or two characters is a lone letter: slower still, or it is over before you hear it.
+      var rate = state.settings.rate * (slow ? 0.65 : 1) * (t.length <= 2 ? 0.75 : 1);
+      u.voice = bnVoice; u.lang = bnVoice.lang; u.rate = Math.max(0.3, rate);
+      u.onend = done;
+      nowUtter = u;   // keep a reference: Chrome can garbage-collect a speaking utterance
       window.speechSynthesis.speak(u);
-      return true;
-    } catch (e) { return false; }
+    } catch (e) { /* ignore */ }
   }
-  function stopSpeech() { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
-  var NO_VOICE_TIP = 'No Bengali voice installed on this device. See Lab → Minimal Pairs for how to add one.';
-  function speakBtn(text, label) {
-    var ok = hasVoice();
-    return '<button type="button" class="icon-btn speak-btn" data-say="' + esc(text) + '" aria-label="' + esc(label || 'Play audio') + '"' +
-      (ok ? ' title="Listen"' : ' disabled title="' + esc(NO_VOICE_TIP) + '"') + '>🔊</button>';
+  function stopSpeech() {
+    sayRun++;
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    if (nowPlaying) { try { nowPlaying.pause(); } catch (e) { /* ignore */ } nowPlaying = null; }
   }
-  function enableSpeakButton(b) { b.disabled = false; b.title = 'Listen'; }
+  var NO_VOICE_TIP = 'No Bengali voice on this device yet. More → Sound & voice shows how to add one.';
+  function sayable(bn) { return bn.replace(/[!?]/g, ''); }
+  function speakBtn(text, label, slowToo) {
+    function one(slow) {
+      return '<button type="button" class="icon-btn speak-btn" data-say="' + esc(text) + '"' + (slow ? ' data-slow' : '') + ' aria-label="' + esc((label || 'Play audio') + (slow ? ' slowly' : '')) + '"' +
+        (canSay(text) ? ' title="' + (slow ? 'Listen slowly' : 'Listen') + '"' : ' disabled title="' + esc(NO_VOICE_TIP) + '"') + '>' + (slow ? '🐢' : '🔊') + '</button>';
+    }
+    return one(false) + (slowToo ? one(true) : '');
+  }
+  function refreshSpeakButtons() {
+    $all('.speak-btn').forEach(function (b) {
+      if (canSay(b.getAttribute('data-say'))) { b.disabled = false; b.title = b.hasAttribute('data-slow') ? 'Listen slowly' : 'Listen'; }
+    });
+  }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-say]');
-    if (b && !b.disabled) { e.stopPropagation(); speak(b.getAttribute('data-say')); }
+    if (b && !b.disabled) { e.stopPropagation(); speak(b.getAttribute('data-say'), b.hasAttribute('data-slow')); }
   }, true);
+
+  /* Recording (Voice Studio, and "try saying it" on word cards) */
+  var recorder = null;
+  function canRecord() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+  // First call starts, second call (or 8 seconds) stops. cb(state, blob): 'recording' | 'done' | 'error'
+  function toggleRecord(cb) {
+    if (recorder) { if (recorder.state === 'recording') recorder.stop(); return; }
+    if (!canRecord()) return cb('error');
+    stopSpeech();
+    recorder = { state: 'starting' };
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var type = ['audio/mp4', 'audio/webm', 'audio/ogg'].find(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); });
+      var r = new MediaRecorder(stream, type ? { mimeType: type } : undefined), bits = [], view = current.view, timer;
+      recorder = r;
+      r.ondataavailable = function (e) { if (e.data && e.data.size) bits.push(e.data); };
+      r.onstop = function () {
+        clearTimeout(timer);
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        recorder = null;
+        if (current.view !== view) return;
+        cb(bits.length ? 'done' : 'error', new Blob(bits, { type: r.mimeType || type || 'audio/mp4' }));
+      };
+      r.start();
+      timer = setTimeout(function () { if (r.state === 'recording') r.stop(); }, 8000);
+      cb('recording');
+    }).catch(function () { recorder = null; cb('error'); });
+  }
+  function playBlob(blob) {
+    stopSpeech();
+    var url = URL.createObjectURL(blob), a = new Audio(url);
+    nowPlaying = a;
+    a.onended = function () { URL.revokeObjectURL(url); };
+    var p = a.play(); if (p && p.catch) p.catch(function () {});
+  }
+
+  /* An English-speaker's spelling of a romanized word: biye -> "bee-yeh". */
+  var EAR = { 'a': 'ah', 'i': 'ee', 'u': 'oo', 'e': 'eh', 'o': 'oh', 'ô': 'aw', 'æ': 'ă' };
+  function sayLike(roman) {
+    var nasal = { 'ã': 'a', 'ẽ': 'e', 'ĩ': 'i', 'õ': 'o', 'ũ': 'u' };
+    return String(roman).split('/')[0].toLowerCase().replace(/[!?.,]/g, '').trim().split(/[\s-]+/).map(function (word) {
+      word = word.replace(/ṭ/g, 't').replace(/ḍ/g, 'd').replace(/ṛ/g, 'r').replace(/ṇ/g, 'n');
+      var units = word.match(/chh|kh|gh|ch|jh|th|dh|ph|bh|sh|ng|[aiueoôæãẽĩõũ]|[a-z]/g) || [], out = [], cur = '';
+      units.forEach(function (c, i) {
+        var n = nasal[c], v = EAR[n || c];
+        if (!v) { cur += c; return; }
+        cur += v + (n ? '(n)' : '');
+        // following consonants: all of them at the end of the word, all but one before another vowel
+        var j = i + 1;
+        while (j < units.length && !EAR[nasal[units[j]] || units[j]]) j++;
+        var cons = units.slice(i + 1, j), keep = j >= units.length ? cons.length : Math.max(0, cons.length - 1);
+        out.push(cur + cons.slice(0, keep).join(''));
+        for (var k = 0; k < keep; k++) units[i + 1 + k] = '';
+        cur = '';
+      });
+      return out.join('-') + cur;
+    }).join(' ');
+  }
 
   /* =====================================================================
    * 6. TOASTS & ACHIEVEMENTS (filled in later phases)
@@ -268,6 +417,9 @@
     ['woods', '🌲', 'Back From the Woods', 'Come back after 3+ days away (Hank went too; he is muddier)', function () { return state.pup.cameBack; }],
     ['defense', '🏠', 'Home Defense Force', 'Meet all three dogs and the Pack in the Pup Corner (ঘেউ ঘেউ!)', function () { return ['momo', 'penny', 'hank', 'pack'].every(function (k) { return state.pup.met[k]; }); }],
     ['tricks', '🐕', 'Hank\'s Trick List', 'Use the conjugator 10 times (Hank knows 10 tricks too)', function () { return state.counters.conjViews >= 10; }],
+    ['goodconvo', '💬', 'আড্ডা Apprentice', 'Finish 3 conversations', function () { return Object.keys(state.talks).length >= 3; }],
+    ['topdog', '🏆', 'Top Dog', 'Finish level 3 of any lesson', function () { return units().some(function (u) { return levelInfo(u, 3).done; }); }],
+    ['reader', '📜', 'She Can Read!', 'Finish every step in Script School', function () { return (window.DATA_SCRIPT_PATH || []).length > 0 && window.DATA_SCRIPT_PATH.every(function (_, i) { return state.scriptSteps[i]; }); }],
     ['hoard', '🐉', 'Dragon\'s Hoard', 'Earn 10 achievements (Penny is guarding them. With wings.)', function () { return state.achievements.length >= 10; }]
   ];
   var checkingAch = false;
@@ -316,6 +468,66 @@
       .sort(function (a, b) { return state.srs[a].due - state.srs[b].due; });
   }
   function units() { return window.DATA_LESSONS || []; }
+  // Append levels 2 and 3 (data-levels.js) after the original words, so saved "unit:index" keys never move.
+  (function mergeLevels() {
+    var LV = window.DATA_LEVELS || {}, PIC = window.DATA_PICTURES || {};
+    units().forEach(function (u) {
+      var pics = (PIC[u.id] || '').split(' '), more = LV[u.id] || {};
+      u.vocab.forEach(function (w, i) { w.lv = 1; w.pic = pics[i] || ''; });
+      u.sentences.forEach(function (s) { s.lv = 1; });
+      [2, 3].forEach(function (lv) {
+        ((more[lv] || {}).words || []).forEach(function (w) {
+          u.vocab.push({ bn: w[0], roman: w[1], gloss: w[2], pic: w[3], lv: lv, nerd: w[4] ? { use: w[4] } : null });
+        });
+        ((more[lv] || {}).sentences || []).forEach(function (s) {
+          var bn = s[0].split(' '), ro = s[1].split(' '), li = s[3].split(' ');
+          u.sentences.push({ bn: bn, roman: s[1], gloss: s[2], lv: lv, x: bn.map(function (b, i) { return [b.replace(/[?!]/g, ''), ro[i].replace(/[?!]/g, ''), li[i].replace(/_/g, ' ')]; }) });
+        });
+      });
+      u.talk = more.talk || null;
+    });
+  })();
+  var LEVELS = [null, ['🐾', 'Puppy steps'], ['🐕', 'Good dog'], ['🏆', 'Top dog'], ['💬', 'Conversation']];
+  var STEP_SIZE = 5;
+  function levelInfo(u, lv) {
+    if (lv === 4) return { lv: 4, words: [], steps: [], stepsDone: state.talks[u.id] ? 1 : 0, done: !!state.talks[u.id], open: levelOpen(u, 4) };
+    var words = [], steps = [];
+    u.vocab.forEach(function (w, i) { if (w.lv === lv) words.push(i); });
+    var n = Math.max(1, Math.ceil((words.length - 2) / STEP_SIZE));   // 10 -> 2 steps, 11 -> 2, 15 -> 3
+    for (var i = 0; i < n; i++) steps.push(words.slice(Math.round(i * words.length / n), Math.round((i + 1) * words.length / n)));
+    var flags = steps.map(function (st) { return st.every(function (wi) { return state.srs[srsKey(u.id, wi)]; }); });
+    var c = flags.filter(Boolean).length;
+    return { lv: lv, words: words, steps: steps, flags: flags, stepsDone: c, done: c === steps.length, open: levelOpen(u, lv) };
+  }
+  function levelOpen(u, lv) {
+    return lv === 1 || (state.unlocked[u.id] || 0) >= lv || levelInfo(u, lv - 1).done;
+  }
+  // The next thing to learn: level 1 of every unit first, then level 2 of every unit, and so on.
+  function nextStep() {
+    for (var lv = 1; lv <= 4; lv++) for (var i = 0; i < units().length; i++) {
+      var u = units()[i];
+      if (lv === 4 && !u.talk) continue;
+      var L = levelInfo(u, lv);
+      if (L.done || !L.open) continue;
+      if (lv === 4) return { u: u, lv: 4, arg: u.id + ':talk', label: u.talk.title };
+      var k = L.flags.indexOf(false);
+      return { u: u, lv: lv, arg: u.id + ':' + lv + ':' + k, label: 'Step ' + (k + 1) + ' of ' + L.steps.length };
+    }
+    return null;
+  }
+  function nextIn(u) {
+    for (var lv = 1; lv <= 4; lv++) {
+      var L = levelInfo(u, lv);
+      if (L.done || !L.open || (lv === 4 && !u.talk)) continue;
+      return { u: u, lv: lv, arg: u.id + (lv === 4 ? ':talk' : ':' + lv + ':' + L.flags.indexOf(false)), label: '' };
+    }
+    return null;
+  }
+  function romanTokens(s) {
+    var t = s.roman.split(' ');
+    return t.length === s.bn.length ? t : s.x.map(function (m) { return m[1]; });
+  }
+  function scriptOn() { return !!state.settings.script; }
   function unitById(id) { return units().find(function (u) { return u.id === id; }); }
   function unitProgress(u) {
     var learned = 0, mastered = 0;
@@ -490,9 +702,9 @@
    * ===================================================================== */
   var TOUR = [
     { pose: 'momoHappy', title: 'নমস্কার! Welcome to ভাষা বন্ধু', text: 'I\'m Momo, head of athletics. Penny, Hank and I will show you around. It takes a minute. I could do it in ten seconds, but Penny walks slower.' },
-    { sel: '#brand', pose: 'pennyWise', title: 'The logo is the way home', text: 'Bengali and English, woven together, like this whole project. Tap it from anywhere to come back here.' },
-    { sel: '#nav [data-view="lessons"]', mob: '#tabbar [data-tab="lessons"]', pose: 'momoBall', title: 'Lessons', text: 'Ten short units, from নমস্কার (nômôshkar) to the menu decoder. Every word has a <b>nerd</b> button with its etymology, cognates and grammar. Practice earns XP, and streaks make me do laps.' },
-    { sel: '#nav [data-view="script"]', mob: '#tabbar [data-tab="more"]', pose: 'pennyWise', title: 'Script School', text: 'Every letter, vowel sign and conjunct, with romanization. On a phone it lives under <b>More</b>, next to the Grammar Atlas, Word Roots, Culture, Family and Stats.' },
+    { sel: '#brand', pose: 'pennyWise', title: 'The logo is the way home', text: 'Bengali above, English below, like this whole project. Tap it from anywhere to come back here.' },
+    { sel: '#nav [data-view="lessons"]', mob: '#tabbar [data-tab="lessons"]', pose: 'momoBall', title: 'Lessons', text: 'Learn to <b>speak</b> here, with pictures and sounds. Ten topics, four levels each: five new words at a time, then a real conversation. 🐢 plays a word slowly. Practice earns XP, and streaks make me do laps.' },
+    { sel: '#nav [data-view="script"]', mob: '#tabbar [data-tab="more"]', pose: 'pennyWise', title: 'Script School', text: 'Reading is separate, so there is no rush. A few letters at a time, each with a picture, and you trace them with a finger. On a phone it lives under <b>More</b>, next to the Grammar Atlas, Word Roots, Culture, Family and Stats.' },
     { sel: '#nav [data-view="review"]', mob: '#tabbar [data-tab="review"]', pose: 'hankBell', title: 'Review: Hank\'s department', text: 'Words you learn come back just before you would forget them. When some are due, I ring the bell. I will keep ringing it. The schedule is not a suggestion.' },
     { sel: '#nav [data-view="lab"]', mob: '#tabbar [data-tab="lab"]', pose: 'hankWise', title: 'The Lab', text: 'My verb conjugator (16 verbs, every tense), a conjunct trainer and listening drills. Precise. Orderly. Nobody gets muddy in the Lab.' },
     { sel: '.badges', pose: 'pennyHappy', title: 'Daily walks and XP', text: '🐾 counts the days in a row you study; ✨ is your XP. Achievements pile up in Stats, where I guard them. They are mine now. You may visit them.' },
@@ -660,21 +872,54 @@
   };
 
   /* ---------- Lessons ---------- */
+  // Speaking and reading are separate tracks: lessons show sounds, spelled in English letters, and
+  // Bengali letters appear only when this switch is on. Letters are taught in Script School.
+  function scriptSwitch() {
+    return '<button type="button" class="script-switch" role="switch" aria-checked="' + scriptOn() + '" data-script-switch><span class="knob"></span>Show Bengali letters</button>';
+  }
+  document.addEventListener('click', function (e) {
+    if (!(e.target.closest && e.target.closest('[data-script-switch]'))) return;
+    state.settings.script = !state.settings.script;
+    save();
+    var y = window.scrollY; render(); window.scrollTo(0, y);
+  });
+  function wordFace(w, cls) {   // the word as shown to the learner
+    return scriptOn() ? '<div class="' + (cls || 'prompt-bn') + '">' + esc(w.bn) + '</div>' : '<div class="prompt-roman">' + esc(w.roman) + '</div>';
+  }
+  function wordInline(w) { return (scriptOn() ? '<span class="bn">' + esc(w.bn) + '</span> ' : '') + '<i>' + esc(w.roman) + '</i> — ' + esc(w.gloss); }
+  function levelPips(u) {
+    return '<span class="pips">' + [1, 2, 3, 4].map(function (lv) {
+      var L = levelInfo(u, lv);
+      return '<span class="pip' + (L.done ? ' done' : L.open ? ' open' : '') + '" title="Level ' + lv + ': ' + LEVELS[lv][1] + (L.done ? ' (done)' : '') + '">' + LEVELS[lv][0] + '</span>';
+    }).join('') + '</span>';
+  }
+  function nextCard() {
+    var n = nextStep();
+    if (!n) return '';
+    return '<div class="card next-card"><div><p class="exercise-kind">Up next</p><h2>' + n.u.emoji + ' ' + esc(n.u.title) + '</h2><p class="small muted">Level ' + n.lv + ' · ' + LEVELS[n.lv][1] + ' · ' + esc(n.label) + '</p></div><button type="button" class="btn" data-start-step="' + n.arg + '">Start →</button></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-start-step]');
+    if (b) go('practice', b.getAttribute('data-start-step'));
+  });
+
   views.lessons = function (root) {
+    var total = units().reduce(function (n, u) { return n + u.vocab.length; }, 0);
     root.innerHTML =
-      '<div class="section-head"><h1>Lessons</h1><span class="muted small">' + plural(learnedKeys().length, 'word') + ' learned</span></div>' +
+      '<div class="section-head"><h1>Lessons</h1><span class="muted small">' + learnedKeys().length + ' of ' + total + ' words learned</span></div>' +
+      '<div class="row lesson-tools">' + scriptSwitch() + '<button type="button" class="link-btn small" data-goto="voice">🔊 Sound &amp; voice</button></div>' + nextCard() +
       '<div class="grid">' + units().map(function (u, i) {
-        var p = unitProgress(u), done = state.lessons[u.id] && state.lessons[u.id].completed;
-        var pct = Math.round(100 * p.learned / p.total);
+        var p = unitProgress(u), pct = Math.round(100 * p.learned / p.total), all = [1, 2, 3, 4].every(function (lv) { return levelInfo(u, lv).done; });
         return '<button type="button" class="card section-card unit-card" data-unit="' + u.id + '">' +
-          (done ? '<span class="done">✓ done</span>' : '') +
-          '<span class="emoji">' + u.emoji + '</span><h3>' + (i + 1) + '. ' + esc(u.title) + '</h3><p>' + esc(u.desc) + '</p>' +
+          (all ? '<span class="done">✓ done</span>' : '') +
+          '<span class="emoji">' + u.emoji + '</span><h3>' + (i + 1) + '. ' + esc(u.title) + '</h3><p>' + esc(u.desc) + '</p>' + levelPips(u) +
           '<div class="meter" title="' + p.learned + ' of ' + p.total + ' words learned"><span style="width:' + pct + '%"></span></div>' +
           '<p class="small" style="margin-top:6px">' + p.learned + '/' + p.total + ' learned' + (p.mastered ? ' · ' + p.mastered + ' mastered' : '') + '</p></button>';
       }).join('') + '</div>';
     root.addEventListener('click', function (e) {
       var b = e.target.closest('[data-unit]');
       if (b) go('unit', b.getAttribute('data-unit'));
+      if (e.target.closest('[data-goto]')) go('voice');
     });
   };
 
@@ -691,7 +936,7 @@
   }
   function xrayHtml(s) {
     return '<div class="xray">' + s.x.map(function (m) {
-      return '<span class="xray-word"><span class="w">' + esc(m[0]) + '</span><span class="m">' + esc(m[1]) + '</span><span class="g">' + esc(m[2]) + '</span></span>';
+      return '<span class="xray-word">' + (scriptOn() ? '<span class="w">' + esc(m[0]) + '</span>' : '') + '<span class="m">' + esc(m[1]) + '</span><span class="g">' + esc(m[2]) + '</span></span>';
     }).join('') + '</div>';
   }
 
@@ -699,24 +944,49 @@
     var u = unitById(id);
     if (!u) return go('lessons');
     var idx = units().indexOf(u);
+    var focus = [1, 2, 3, 4].find(function (lv) { return !levelInfo(u, lv).done; }) || 1;   // this level starts unfolded
+    function head(L, extra) {
+      return '<div class="level-head"><span class="level-badge' + (L.done ? ' done' : '') + '">' + LEVELS[L.lv][0] + '</span><div><h2>Level ' + L.lv + ': ' + LEVELS[L.lv][1] + '</h2><p class="small muted">' + extra + '</p></div>' + (L.done ? '<span class="done-tag">✓ done</span>' : '') + '</div>';
+    }
+    function levelCard(lv) {
+      var L = levelInfo(u, lv);
+      var known = L.words.filter(function (i) { return state.srs[srsKey(u.id, i)]; }).length;
+      return '<div class="card level' + (L.open ? '' : ' locked') + '">' + head(L, known + ' of ' + L.words.length + ' words learned') +
+        '<div class="steps">' + L.steps.map(function (st, k) {
+          return '<button type="button" class="btn' + (L.flags[k] ? ' secondary' : '') + ' small" data-start-step="' + u.id + ':' + lv + ':' + k + '"' + (L.open ? '' : ' disabled') + '>' + (L.flags[k] ? '✓ ' : '') + 'Step ' + (k + 1) + ' <span class="step-n">' + st.length + ' words</span></button>';
+        }).join('') +
+        (L.done ? '' : '<button type="button" class="link-btn small" data-start-step="' + u.id + ':' + lv + ':check">I know these: test out</button>') + '</div>' +
+        (L.open ? '' : '<p class="small muted">🔒 Finish level ' + (lv - 1) + ' first, or test out of this one.</p>') +
+        '<details class="word-list"' + (lv === focus ? ' open' : '') + '><summary>Words and sentences</summary>' +
+        L.words.map(wordRow).join('') + '<h3 class="group-title">Example sentences</h3>' +
+        u.sentences.map(function (s, i) { return s.lv === lv ? sentenceRow(s, i) : ''; }).join('') + '</details></div>';
+    }
+    function talkCard() {
+      var L = levelInfo(u, 4);
+      return '<div class="card level' + (L.open ? '' : ' locked') + '">' + head(L, esc(u.talk.title)) +
+        '<div class="steps"><button type="button" class="btn small' + (L.done ? ' secondary' : '') + '" data-start-step="' + u.id + ':talk"' + (L.open ? '' : ' disabled') + '>' + (L.done ? 'Talk again' : 'Start talking') + '</button></div>' +
+        (L.open ? '' : '<p class="small muted">🔒 Opens after level 3.</p>') + '</div>';
+    }
+    function wordRow(i) {
+      var w = u.vocab[i], learned = !!state.srs[srsKey(u.id, i)];
+      return '<div class="vocab-row"><div class="vocab-bn">' + (scriptOn() ? esc(w.bn) : '<span class="pic" aria-hidden="true">' + w.pic + '</span>') + '</div>' +
+        '<div class="vocab-meta"><span class="roman">' + esc(w.roman) + '</span> · <span class="gloss">' + esc(w.gloss) + '</span>' + (learned ? ' <span class="small muted" title="In your review deck">⭐</span>' : '') + '<br><span class="small muted">say: ' + esc(sayLike(w.roman)) + '</span></div>' +
+        '<div class="vocab-actions">' + speakBtn(sayable(w.bn), 'Play ' + w.roman, true) +
+        (w.nerd ? '<button type="button" class="nerd-toggle" aria-expanded="false" data-nerd="' + i + '">nerd</button>' : '') + '</div>' +
+        '<div class="nerd-panel hidden" id="nerd-' + i + '">' + nerdPanel(w.nerd) + '</div></div>';
+    }
+    function sentenceRow(s, i) {
+      return '<div class="sentence"><div class="row">' + (scriptOn() ? '<span class="bnline">' + esc(s.bn.join(' ')) + '</span>' : '<span class="romanline">' + esc(s.roman) + '</span>') + speakBtn(s.bn.join(' '), 'Play sentence', true) +
+        '<button type="button" class="nerd-toggle" aria-expanded="false" data-xray="' + i + '">Sentence X-ray</button></div>' +
+        '<div class="small">' + (scriptOn() ? '<i>' + esc(s.roman) + '</i> — ' : '') + esc(s.gloss) + '</div>' +
+        '<div class="hidden" id="xray-' + i + '">' + xrayHtml(s) + '</div></div>';
+    }
     root.innerHTML =
       '<p><button type="button" class="link-btn" data-go="lessons">← All lessons</button></p>' +
-      '<div class="section-head"><h1>' + u.emoji + ' ' + esc(u.title) + '</h1><button type="button" class="btn" data-practice>Practice this unit</button></div>' +
+      '<div class="section-head"><h1>' + u.emoji + ' ' + esc(u.title) + '</h1><button type="button" class="btn secondary" data-practice>Practice this unit</button></div>' +
+      '<div class="row lesson-tools">' + scriptSwitch() + '</div>' +
       hostBubble(u.host.dog, bnify(u.host.text)) +
-      '<div class="card"><h2>Words</h2>' + u.vocab.map(function (w, i) {
-        var learned = !!state.srs[srsKey(u.id, i)];
-        return '<div class="vocab-row"><div class="vocab-bn">' + esc(w.bn) + '</div>' +
-          '<div class="vocab-meta"><span class="roman">' + esc(w.roman) + '</span> · <span class="gloss">' + esc(w.gloss) + '</span>' + (learned ? ' <span class="small muted" title="In your review deck">⭐</span>' : '') + '</div>' +
-          '<div class="vocab-actions">' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play ' + w.roman) +
-          (w.nerd ? '<button type="button" class="nerd-toggle" aria-expanded="false" data-nerd="' + i + '">nerd</button>' : '') + '</div>' +
-          '<div class="nerd-panel hidden" id="nerd-' + i + '">' + nerdPanel(w.nerd) + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="card"><h2>Example sentences</h2>' + u.sentences.map(function (s, i) {
-        return '<div class="sentence"><div class="row"><span class="bnline">' + esc(s.bn.join(' ')) + '</span>' + speakBtn(s.bn.join(' '), 'Play sentence') +
-          '<button type="button" class="nerd-toggle" aria-expanded="false" data-xray="' + i + '">Sentence X-ray</button></div>' +
-          '<div class="small"><i>' + esc(s.roman) + '</i> — ' + esc(s.gloss) + '</div>' +
-          '<div class="hidden" id="xray-' + i + '">' + xrayHtml(s) + '</div></div>';
-      }).join('') + '</div>' +
+      [1, 2, 3].map(levelCard).join('') + (u.talk ? talkCard() : '') +
       '<div class="capsule card"><h3>' + esc(u.nerdCapsule.title) + '</h3><div class="article">' + u.nerdCapsule.body + '</div></div>' +
       '<div class="row" style="justify-content:space-between">' +
       (idx > 0 ? '<button type="button" class="btn secondary small" data-unitnav="' + units()[idx - 1].id + '">← ' + esc(units()[idx - 1].title) + '</button>' : '<span></span>') +
@@ -737,69 +1007,158 @@
     });
   };
 
-  /* ---------- Practice session ---------- */
+  /* ---------- Practice session ----------
+   * go('practice', arg):  "unit"            mixed review of what you know in that unit, weakest first
+   *                       "unit:LEVEL:STEP" learn ~5 new words, then use them
+   *                       "unit:LEVEL:check" test out of a level (75% passes)
+   *                       "unit:talk"       the level 4 conversation                                  */
+  function wordTypes(lv) {
+    // Harder levels lean less on recognizing and more on recalling.
+    var t = lv === 1 ? ['mcBnEn', 'mcEnBn'] : lv === 2 ? ['mcEnBn', 'typed'] : ['typed', 'mcEnBn'];
+    if (hasVoice()) t.splice(1, 0, 'listen');
+    return t;
+  }
+  function sentenceEx(u, lv, n) {
+    var list = [];
+    u.sentences.forEach(function (s, i) { if (s.lv === lv) list.push(i); });
+    return shuffle(list).slice(0, n).map(function (si, k) { return { type: lv > 1 && k % 2 ? 'sentence' : 'builder', si: si }; });
+  }
+  function weakFirst(u, list) {
+    return shuffle(list).sort(function (a, b) { return state.srs[srsKey(u.id, a)].streak - state.srs[srsKey(u.id, b)].streak; });
+  }
+  function known(u) { return u.vocab.map(function (_, i) { return i; }).filter(function (i) { return state.srs[srsKey(u.id, i)]; }); }
+
   function buildSession(u) {
-    var types = ['mcBnEn', 'mcEnBn', 'typed'];
+    var have = known(u), lv = 1;
+    have.forEach(function (i) { lv = Math.max(lv, u.vocab[i].lv); });
+    var pool = have.length >= 5 ? weakFirst(u, have) : shuffle(levelInfo(u, 1).words), types = ['mcBnEn', 'mcEnBn', 'typed'];
     if (hasVoice()) types.push('listen');
-    var count = Math.max(8, Math.min(12, u.vocab.length));
-    var nBuilders = Math.min(u.sentences.length, 2);
-    var wordIdx = shuffle(u.vocab.map(function (_, i) { return i; }));
-    var ex = [];
-    for (var i = 0; ex.length < count - nBuilders; i++) {
-      var wi = wordIdx[i % wordIdx.length];
-      ex.push({ type: types[i % types.length], wi: wi });
-    }
+    var ex = [], n = Math.max(6, Math.min(10, pool.length));
+    for (var i = 0; i < n; i++) ex.push({ type: types[i % types.length], wi: pool[i % pool.length] });
     ex = shuffle(ex);
-    shuffle(u.sentences.map(function (_, i) { return i; })).slice(0, nBuilders).forEach(function (si, k) {
-      ex.splice(Math.min(ex.length, 3 + k * 4), 0, { type: 'builder', si: si });
-    });
+    sentenceEx(u, lv, 2).forEach(function (s, k) { ex.splice(Math.min(ex.length, 3 + k * 4), 0, s); });
     return ex;
   }
+  // Meet two words, use them, meet the next... then everything again, harder, with a few old friends.
+  function buildStep(u, lv, k) {
+    var fresh = levelInfo(u, lv).steps[k], t = wordTypes(lv), ex = [], n = 0;
+    fresh.forEach(function (wi, i) {
+      ex.push({ type: 'meet', wi: wi });
+      if (i > 0) ex.push({ type: lv === 1 && !hasVoice() ? 'mcBnEn' : t[lv === 1 ? 0 : 1] === 'typed' ? 'mcEnBn' : t[n++ % 2], wi: fresh[i - 1] });
+    });
+    var old = weakFirst(u, known(u).filter(function (i) { return fresh.indexOf(i) < 0; })).slice(0, 3);
+    var second = shuffle(fresh).map(function (wi, i) { return { type: t[(i + 1) % t.length], wi: wi }; });
+    ex = ex.concat(second, old.map(function (wi) { return { type: pick(t), wi: wi, old: true }; }), sentenceEx(u, lv, 2));
+    var last = fresh[fresh.length - 1];   // the newest word gets an extra turn, not straight after it is met
+    ex.push({ type: 'mcEnBn', wi: last });
+    return ex;
+  }
+  function buildCheck(u, lv) {
+    var t = lv === 1 ? ['mcEnBn', 'mcBnEn'] : ['mcEnBn', 'typed'];
+    return shuffle(levelInfo(u, lv).words).slice(0, 10).map(function (wi, i) { return { type: t[i % 2], wi: wi }; }).concat(sentenceEx(u, lv, 2));
+  }
+  function buildTalk(u) {
+    return u.talk.lines.map(function (l, i) { return { type: l[0] === 'You' ? 'reply' : 'line', li: i }; })
+      .concat(u.talk.quiz.map(function (q, i) { return { type: 'quiz', qi: i }; }));
+  }
+  function readable(note) { return note && (scriptOn() || !/[\u0980-\u09ff]/.test(note)) ? note : ''; }   // no surprise letters
+  // "love" and "romantic love" side by side is a coin toss, not a question.
+  function tooClose(a, b) { a = ' ' + a.toLowerCase().replace(/[^a-z']+/g, ' ') + ' '; b = ' ' + b.toLowerCase().replace(/[^a-z']+/g, ' ') + ' '; return a.trim() && b.trim() && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
   function distractors(u, wi, n) {
-    var others = shuffle(u.vocab.map(function (_, i) { return i; }).filter(function (i) {
-      return i !== wi && u.vocab[i].gloss !== u.vocab[wi].gloss && u.vocab[i].bn !== u.vocab[wi].bn;
-    }));
-    return others.slice(0, n);
+    var lv = u.vocab[wi].lv;
+    return shuffle(u.vocab.map(function (_, i) { return i; }).filter(function (i) {
+      return i !== wi && u.vocab[i].lv <= lv && u.vocab[i].gloss !== u.vocab[wi].gloss && !tooClose(u.vocab[i].gloss, u.vocab[wi].gloss) && u.vocab[i].bn !== u.vocab[wi].bn && u.vocab[i].roman !== u.vocab[wi].roman;
+    })).slice(0, n);
   }
 
   views.practice = function (root, id) {
-    var u = unitById(id);
+    var bits = String(id || '').split(':'), u = unitById(bits[0]);
     if (!u) return go('lessons');
-    var ex = buildSession(u), pos = 0, right = 0, answered = false, run = 0;
-    root.innerHTML = '<div class="practice"><div class="row" style="justify-content:space-between;margin-bottom:8px"><button type="button" class="link-btn" data-quit>✕ Quit</button><span class="small muted">' + u.emoji + ' ' + esc(u.title) + '</span></div>' +
+    var mode = bits[1] === 'talk' && u.talk ? 'talk' : bits[2] === 'check' ? 'check' : bits[1] && bits[2] ? 'step' : 'mix';
+    var lv = +bits[1] || 0;
+    if (mode === 'step' && !(lv >= 1 && lv <= 3 && levelInfo(u, lv).steps[+bits[2]])) return go('unit', u.id);
+    if (mode === 'check' && !(lv >= 1 && lv <= 3)) return go('unit', u.id);
+    if ((mode === 'step' && !levelOpen(u, lv)) || (mode === 'talk' && !levelOpen(u, 4))) return go('unit', u.id);
+    var ex = mode === 'talk' ? buildTalk(u) : mode === 'check' ? buildCheck(u, lv) : mode === 'step' ? buildStep(u, lv, +bits[2]) : buildSession(u);
+    var scored = ex.filter(function (e) { return e.type !== 'meet' && e.type !== 'line'; }).length;
+    var pos = 0, right = 0, answered = false, run = 0;
+    var where = mode === 'talk' ? esc(u.talk.title) : u.emoji + ' ' + esc(u.title) + (lv ? ' · Level ' + lv : '');
+    root.innerHTML = '<div class="practice"><div class="row" style="justify-content:space-between;margin-bottom:8px"><button type="button" class="link-btn" data-quit>✕ Quit</button><span class="small muted">' + where + '</span></div>' +
       '<div class="progress"><span style="width:0"></span></div><div class="card" id="ex"></div></div>';
     var box = $('#ex', root), bar = $('.progress span', root);
     $('[data-quit]', root).addEventListener('click', function () { go('unit', u.id); });
 
+    function choiceBtn(o, label, cls) { return '<button type="button" class="choice' + (cls || '') + '" data-opt="' + o + '">' + label + '</button>'; }
+    function wordLabel(o) { return scriptOn() ? esc(u.vocab[o].bn) : esc(u.vocab[o].roman); }
+    function transcript(upTo) {
+      if (!upTo) return '';
+      return '<div class="talk">' + u.talk.lines.slice(0, upTo).map(function (l) {
+        return '<div class="talk-line' + (l[0] === 'You' ? ' you' : '') + '"><span class="who">' + esc(l[0]) + '</span>' + (scriptOn() ? '<span class="bn">' + esc(l[1]) + '</span>' : '') + '<i>' + esc(l[2]) + '</i> ' + speakBtn(l[1], 'Play line') + '<span class="small muted">' + esc(l[3]) + '</span></div>';
+      }).join('') + '</div>';
+    }
+
     function show() {
       answered = false;
       bar.style.width = (100 * pos / ex.length) + '%';
-      var e = ex[pos], w = e.wi != null ? u.vocab[e.wi] : null, html = '';
-      if (e.type === 'mcBnEn' || e.type === 'listen') {
+      var e = ex[pos], w = e.wi != null ? u.vocab[e.wi] : null, html = '', bnc = scriptOn() ? ' bnc' : ' romanc', auto = null;
+      if (e.type === 'meet') {
+        html = '<div class="exercise-kind">New word</div><div class="meet-pic" aria-hidden="true">' + w.pic + '</div>' +
+          '<div class="prompt-roman">' + esc(w.roman) + '</div>' + (scriptOn() ? '<div class="prompt-bn">' + esc(w.bn) + '</div>' : '') +
+          '<p class="center muted">say: <b>' + esc(sayLike(w.roman)) + '</b></p><div class="prompt-en">' + esc(w.gloss) + '</div>' +
+          '<div class="meet-tools">' + speakBtn(sayable(w.bn), 'Play', true) + (canRecord() ? '<button type="button" class="icon-btn" data-try aria-label="Record yourself saying it" title="Record yourself saying it">🎤</button>' : '') + '</div><p class="center small muted" data-try-note></p>' +
+          (w.nerd && readable(firstNerd(w)) ? '<p class="small muted">' + bnify(firstNerd(w)) + '</p>' : '') +
+          '<div class="center"><button type="button" class="btn" data-next>Got it →</button></div>';
+        auto = sayable(w.bn);
+      } else if (e.type === 'mcBnEn' || e.type === 'listen') {
         var opts = shuffle([e.wi].concat(distractors(u, e.wi, 3)));
-        html = e.type === 'mcBnEn'
-          ? '<div class="exercise-kind">What does this mean?</div><div class="prompt-bn">' + esc(w.bn) + '</div><div class="center">' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
-            '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice" data-opt="' + o + '">' + esc(u.vocab[o].gloss) + '</button>'; }).join('') + '</div>'
-          : '<div class="exercise-kind">Listen — what did you hear?</div><div class="center" style="margin:18px 0"><button type="button" class="btn teal" data-say="' + esc(w.bn.replace(/[!?]/g, '')) + '">🔊 Play again</button></div>' +
-            '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice bnc" data-opt="' + o + '">' + esc(u.vocab[o].bn) + '<br><span class="small muted" style="font-family:var(--font-ui);font-weight:400">' + esc(u.vocab[o].roman) + '</span></button>'; }).join('') + '</div>';
+        html = (e.type === 'mcBnEn'
+          ? '<div class="exercise-kind">What does this mean?</div>' + wordFace(w) + '<div class="center">' + speakBtn(sayable(w.bn), 'Play', true) + '</div>'
+          : '<div class="exercise-kind">Listen. What does it mean?</div><div class="center" style="margin:18px 0"><button type="button" class="btn teal" data-say="' + esc(sayable(w.bn)) + '">🔊 Play again</button> <button type="button" class="btn secondary" data-say="' + esc(sayable(w.bn)) + '" data-slow>🐢 Slowly</button></div>') +
+          '<div class="choices">' + opts.map(function (o) { return choiceBtn(o, (scriptOn() ? '' : '<span class="opt-pic" aria-hidden="true">' + u.vocab[o].pic + '</span> ') + esc(u.vocab[o].gloss)); }).join('') + '</div>';
+        if (e.type === 'listen' || !scriptOn()) auto = sayable(w.bn);
       } else if (e.type === 'mcEnBn') {
-        var opts2 = shuffle([e.wi].concat(distractors(u, e.wi, 3)));
-        html = '<div class="exercise-kind">Pick the Bengali</div><div class="prompt-en">' + esc(w.gloss) + '</div>' +
-          '<div class="choices">' + opts2.map(function (o) { return '<button type="button" class="choice bnc" data-opt="' + o + '">' + esc(u.vocab[o].bn) + '</button>'; }).join('') + '</div>';
+        html = '<div class="exercise-kind">Pick the Bengali</div>' + (scriptOn() ? '' : '<div class="meet-pic small-pic" aria-hidden="true">' + w.pic + '</div>') + '<div class="prompt-en">' + esc(w.gloss) + '</div>' +
+          '<div class="choices">' + shuffle([e.wi].concat(distractors(u, e.wi, 3))).map(function (o) { return choiceBtn(o, wordLabel(o), bnc); }).join('') + '</div>';
       } else if (e.type === 'typed') {
-        html = '<div class="exercise-kind">Type the romanization</div><div class="prompt-bn">' + esc(w.bn) + '</div><p class="center small muted">' + esc(w.gloss) + ' · accents optional, one typo forgiven</p>' +
+        html = (scriptOn() ? '<div class="exercise-kind">Type the romanization</div><div class="prompt-bn">' + esc(w.bn) + '</div><p class="center small muted">' + esc(w.gloss) + ' · accents optional, one typo forgiven</p>'
+          : '<div class="exercise-kind">How do you say it?</div><div class="meet-pic small-pic" aria-hidden="true">' + w.pic + '</div><div class="prompt-en">' + esc(w.gloss) + '</div><p class="center small muted">Type it in English letters · accents optional, one typo forgiven</p>') +
           '<form data-typed class="row" style="flex-wrap:nowrap"><input class="type-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Romanization" placeholder="e.g. bhalo"><button class="btn" type="submit">Check</button></form>';
       } else if (e.type === 'builder') {
-        var s = u.sentences[e.si];
+        var s = u.sentences[e.si], ro = romanTokens(s);
         var chips = shuffle(s.bn.map(function (t, i) { return i; }));
         html = '<div class="exercise-kind">Build the sentence</div><div class="prompt-en">' + esc(s.gloss) + '</div>' +
-          '<div class="chips answer" data-answer></div><div class="chips" data-pool>' + chips.map(function (i) { return '<button type="button" class="chip" data-chip="' + i + '">' + esc(s.bn[i]) + '</button>'; }).join('') + '</div>' +
+          '<div class="chips answer" data-answer></div><div class="chips" data-pool>' + chips.map(function (i) { return '<button type="button" class="chip' + (scriptOn() ? '' : ' romanc') + '" data-chip="' + i + '">' + esc(scriptOn() ? s.bn[i] : ro[i]) + '</button>'; }).join('') + '</div>' +
           '<div class="center" style="margin-top:12px"><button type="button" class="btn" data-check disabled>Check</button></div>';
+      } else if (e.type === 'sentence') {
+        var st = u.sentences[e.si];
+        html = '<div class="exercise-kind">What does this sentence mean?</div>' + (scriptOn() ? '<div class="prompt-bn long">' + esc(st.bn.join(' ')) + '</div>' : '<div class="prompt-roman long">' + esc(st.roman) + '</div>') +
+          '<div class="center">' + speakBtn(st.bn.join(' '), 'Play sentence', true) + '</div><div class="choices one">' +
+          shuffle([e.si].concat(shuffle(u.sentences.map(function (_, i) { return i; }).filter(function (i) { return i !== e.si && u.sentences[i].gloss !== st.gloss; })).slice(0, 2))).map(function (i) { return choiceBtn(i, esc(u.sentences[i].gloss)); }).join('') + '</div>';
+        auto = st.bn.join(' ');
+      } else if (e.type === 'line') {
+        var l = u.talk.lines[e.li];
+        html = transcript(e.li) + '<div class="exercise-kind">' + esc(l[0]) + ' says</div>' + (scriptOn() ? '<div class="prompt-bn long">' + esc(l[1]) + '</div>' : '') + '<div class="prompt-roman long">' + esc(l[2]) + '</div>' +
+          '<div class="center">' + speakBtn(l[1], 'Play line', true) + '</div><details class="center"><summary>Show English</summary><p>' + esc(l[3]) + '</p></details><div class="center" style="margin-top:12px"><button type="button" class="btn" data-next>Continue →</button></div>';
+        auto = l[1];
+      } else if (e.type === 'reply') {
+        var mine = []; u.talk.lines.forEach(function (x, i) { if (x[0] === 'You') mine.push(i); });
+        html = transcript(e.li) + '<div class="exercise-kind">Your turn. Say:</div><div class="prompt-en">' + esc(u.talk.lines[e.li][3]) + '</div><div class="choices one">' +
+          shuffle(mine).map(function (i) { return choiceBtn(i, esc(scriptOn() ? u.talk.lines[i][1] : u.talk.lines[i][2]), bnc); }).join('') + '</div>';
+      } else if (e.type === 'quiz') {
+        var q = u.talk.quiz[e.qi];
+        html = transcript(u.talk.lines.length) + '<div class="exercise-kind">What happened?</div><div class="prompt-en">' + bnify(q[0]) + '</div><div class="choices one">' + shuffle([1, 2, 3]).map(function (i) { return choiceBtn(i, bnify(q[i])); }).join('') + '</div>';
       }
       box.innerHTML = html + '<div data-fb></div>';
-      if (e.type === 'listen') setTimeout(function () { speak(w.bn.replace(/[!?]/g, '')); }, 250);
+      if (auto) { var at = pos; setTimeout(function () { if (at === pos && !answered && box.isConnected) speak(auto); }, 250); }
       var inp = $('.type-input', box);
       if (inp) inp.focus();
+    }
+    // Which option is right, and how to explain it.
+    function answerKey(e) {
+      if (e.wi != null) { var w = u.vocab[e.wi]; return { ok: e.wi, html: "It's " + wordInline(w) + '.', note: readable(firstNerd(w)), say: sayable(w.bn) }; }
+      if (e.type === 'sentence') { var s = u.sentences[e.si]; return { ok: e.si, html: 'It means: ' + esc(s.gloss) + '.', say: s.bn.join(' ') }; }
+      if (e.type === 'reply') { var l = u.talk.lines[e.li]; return { ok: e.li, html: 'You would say <i>' + esc(l[2]) + '</i>', say: l[1] }; }
+      return { ok: 1, html: 'It was: ' + bnify(u.talk.quiz[e.qi][1]) + '.' };
     }
 
     function finishAnswer(correct, correctHtml, note) {
@@ -814,6 +1173,8 @@
       if (e.wi != null) gradeSRS(srsKey(u.id, e.wi), correct);
       if (correct && e.type === 'typed') state.counters.typedCorrect++;
       save();
+      var heard = e.type === 'builder' ? u.sentences[e.si].bn.join(' ') : e.type === 'quiz' || e.type === 'listen' ? null : answerKey(e).say;
+      if (heard) speak(heard);   // every answer ends with the right sound
       var happy = pick(['momoHappy', 'pennyHappy']);
       $('[data-fb]', box).innerHTML = '<div class="feedback ' + (correct ? 'good' : 'bad') + (cheer ? ' cheer' : '') + '"><div class="fb-dog">' + dog(cheer ? 'momoBall' : aside ? (correct ? 'pennyHappy' : 'momoHappy') : correct ? happy : 'momoSeal', 64) + '</div><div class="fb-text">' +
         (correct ? '<b>' + pick(['Correct!', 'ঠিক! Correct!', 'Excellent!', 'খুব ভালো!', 'Nailed it.']) + '</b> +5 XP' + (cheer || aside ? '<p class="small" style="margin:6px 0 0">' + bnify(cheer || aside) + '</p>' : '') :
@@ -825,16 +1186,17 @@
     box.addEventListener('click', function (ev) {
       var t = ev.target, e = ex[pos];
       if (t.closest('[data-next]')) { pos++; if (pos >= ex.length) finish(); else show(); return; }
+      if (t.closest('[data-try]')) { tryIt(t.closest('[data-try]')); return; }
       if (answered) return;
       var opt = t.closest('[data-opt]');
       if (opt) {
-        var ok = +opt.getAttribute('data-opt') === e.wi, w = u.vocab[e.wi];
+        var K = answerKey(e), ok = +opt.getAttribute('data-opt') === K.ok;
         $all('[data-opt]', box).forEach(function (b) {
           b.disabled = true;
-          if (+b.getAttribute('data-opt') === e.wi) b.classList.add('correct');
+          if (+b.getAttribute('data-opt') === K.ok) b.classList.add('correct');
         });
         if (!ok) opt.classList.add('wrong');
-        finishAnswer(ok, 'It\'s <span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '.', firstNerd(w));
+        finishAnswer(ok, K.html, K.note);
         return;
       }
       var chip = t.closest('[data-chip]');
@@ -842,7 +1204,7 @@
         var ans = $('[data-answer]', box), pool = $('[data-pool]', box);
         if (chip.parentNode === pool) {
           chip.classList.add('used');
-          var c = el('<button type="button" class="chip" data-placed="' + chip.getAttribute('data-chip') + '">' + chip.innerHTML + '</button>');
+          var c = el('<button type="button" class="' + chip.className.replace(' used', '') + '" data-placed="' + chip.getAttribute('data-chip') + '">' + chip.innerHTML + '</button>');
           ans.appendChild(c);
         }
         $('[data-check]', box).disabled = ans.children.length !== u.sentences[e.si].bn.length;
@@ -861,7 +1223,7 @@
         var built = $all('[data-placed]', box).map(function (b) { return s.bn[+b.getAttribute('data-placed')]; }).join(' ');
         var okB = built === s.bn.join(' ');
         $all('.chip', box).forEach(function (b) { b.disabled = true; });
-        finishAnswer(okB, 'The order is <span class="bn">' + esc(s.bn.join(' ')) + '</span> <i>' + esc(s.roman) + '</i>.', 'Remember: Bengali puts the verb last (SOV).');
+        finishAnswer(okB, 'The order is ' + (scriptOn() ? '<span class="bn">' + esc(s.bn.join(' ')) + '</span> ' : '') + '<i>' + esc(s.roman) + '</i>.', 'Bengali usually puts the verb last.');
       }
     });
     box.addEventListener('submit', function (ev) {
@@ -881,8 +1243,30 @@
       }
     });
 
+    // Say it yourself, then hear the two back to back. Nothing is kept.
+    function tryIt(btn) {
+      var w = u.vocab[ex[pos].wi], note = $('[data-try-note]', box);
+      toggleRecord(function (st, blob) {
+        if (!btn.isConnected) return;
+        btn.classList.toggle('recording', st === 'recording');
+        note.textContent = st === 'recording' ? 'Listening… tap 🎤 again when you are done.' : st === 'error' ? 'The microphone is not available. Check the permission for this site.' : 'That was you. Tap 🔊 to compare, or 🎤 to try again.';
+        if (st === 'done') playBlob(blob);
+      });
+    }
+
     function finish() {
-      var pct = Math.round(100 * right / ex.length);
+      var pct = Math.round(100 * right / Math.max(1, scored)), passed = true, extra = '';
+      if (mode === 'check') {
+        passed = pct >= 75;
+        if (passed) {
+          levelInfo(u, lv).words.forEach(function (i) { if (!state.srs[srsKey(u.id, i)]) gradeSRS(srsKey(u.id, i), true); });
+          state.unlocked[u.id] = Math.max(state.unlocked[u.id] || 0, lv + 1);
+        }
+        extra = passed ? 'Level ' + lv + ' passed. Its words are in your review deck and level ' + (lv + 1) + ' is open.' : 'You need 75% to skip a level. The steps will get you there.';
+      } else if (mode === 'talk') {
+        state.talks[u.id] = true;
+        extra = 'You held a whole conversation in Bengali.';
+      } else if (mode === 'step' && levelInfo(u, lv).done) extra = 'Level ' + lv + ' is complete. ' + (lv < 3 ? 'Level ' + (lv + 1) + ' is open.' : 'The conversation is open.');
       addXP(10);
       recordStudyTime();
       state.counters.practices++;
@@ -896,10 +1280,12 @@
           : pct >= 50 ? ['pennyLegPush', 'Penny gives you the head-push of approval.']
             : ['momoSeal', "Momo has gone full seal with concern — but she'll recover the moment you practice again."];
       bar.style.width = '100%';
-      box.innerHTML = '<div class="finish"><p class="exercise-kind">Session complete</p><p class="score">' + pct + '%</p><p>' + right + ' of ' + ex.length + ' right · +' + (right * 5 + 10) + ' XP</p>' +
+      var n = nextStep();
+      if (n && mode !== 'mix') n = nextIn(u) || n;   // stay with this lesson while it still has an open step
+      box.innerHTML = '<div class="finish"><p class="exercise-kind">Session complete</p><p class="score">' + pct + '%</p><p>' + right + ' of ' + scored + ' right · +' + (right * 5 + 10) + ' XP</p>' + (extra ? '<p><b>' + esc(extra) + '</b></p>' : '') +
         '<div class="scene">' + dog(verdict[0], pct >= 50 && pct < 100 && verdict[0] !== 'pennyLegPush' ? 420 : 300) + '</div><p><i>' + esc(verdict[1]) + '</i></p>' +
-        '<div class="row" style="justify-content:center"><button type="button" class="btn" data-again>Practice again</button><button type="button" class="btn secondary" data-all>All lessons</button></div></div>';
-      $('[data-again]', box).addEventListener('click', function () { go('practice', u.id); });
+        '<div class="row" style="justify-content:center">' + (n ? '<button type="button" class="btn" data-start-step="' + n.arg + '">Next: ' + esc(n.u.title) + ', level ' + n.lv + ' →</button>' : '') + '<button type="button" class="btn secondary" data-again>Practice again</button><button type="button" class="btn secondary" data-all>All lessons</button></div></div>';
+      $('[data-again]', box).addEventListener('click', function () { go('practice', id); });
       $('[data-all]', box).addEventListener('click', function () { go('lessons'); });
     }
     show();
@@ -907,14 +1293,15 @@
 
   /* ---------- Home ---------- */
   var SECTIONS = [
-    ['script', '🔤', 'Script School', 'Every letter, vowel sign and conjunct — tap to hear.'],
-    ['lessons', '📖', 'Lessons', 'Ten units from নমস্কার to the menu decoder.'],
+    ['lessons', '📖', 'Lessons', 'Learn to speak: ten topics, four levels each. No Bengali letters needed.'],
+    ['script', '🔤', 'Script School', 'Learn to read, separately: a few letters at a time, with pictures.'],
     ['lab', '🧪', 'The Lab', "Hank's conjugator, conjunct trainer and minimal pairs."],
     ['grammar', '🗺️', 'Grammar Atlas', 'Eight articles on how Bengali actually works.'],
     ['roots', '🌳', 'Word Roots', 'Etymology chains from PIE to Portuguese.'],
     ['culture', '🪔', 'Culture Corner', 'Adda, pujo, mishti and the wedding.'],
     ['family', '👪', 'Family', 'Build your Bengali family tree and get quizzed on it.'],
     ['review', '🎬', 'Review', 'Spaced repetition as reality TV, plus cue cards.'],
+    ['voice', '🔊', 'Sound & voice', 'Pick a voice, slow it down, or record a real one.'],
     ['stats', '📊', 'Stats', 'Daily walks, XP, mastery and achievements.']
   ];
   function rootCard(c, big) {
@@ -937,10 +1324,10 @@
       '<section class="card hero"><h1 class="hero-title">' + heroWordmark() + '</h1><h2>Bengali for the grammar-curious</h2>' +
       '<div class="hero-dogs">' + dog('momoHappy', 130) + dog('pennyWise', 130) + '</div>' +
       '<p class="caption">Your guides: <span class="bn">মোমো</span> Momo (enthusiasm) &amp; <span class="bn">পেনি</span> Penny (wisdom)</p>' +
-      '<p class="pitch">Learn Kolkata Bengali the way a linguist would want to: real script from day one, every word paired with romanization and meaning, and a <b>nerd panel</b> behind every word for the morphology, etymology, cognates and culture. Ten short units, a verb lab, a grammar atlas and a family tree — supervised by three dogs.</p>' +
-      '<div class="row"><button type="button" class="btn" data-go="lessons">Start learning</button><button type="button" class="btn secondary" data-go="script">Learn the script</button>' +
+      '<p class="pitch">Learn Kolkata Bengali the way a child does: <b>speak first</b>, with pictures and sounds, and learn the letters separately in Script School whenever you like. Ten topics, four levels each, a verb lab, a grammar atlas and a family tree, supervised by three dogs.</p>' +
+      '<div class="row"><button type="button" class="btn" data-go="lessons">Start speaking</button><button type="button" class="btn secondary" data-go="script">Learn to read</button>' +
       (due > 0 ? '<button type="button" class="btn teal" data-go="review">Review ' + plural(due, 'due word') + '</button>' : '') + '</div></section>' +
-      hank +
+      nextCard() + hank +
       '<div class="card"><div class="section-head" style="margin-bottom:6px"><h2 style="font-size:1.15rem">🌱 Word of the day</h2><button type="button" class="link-btn small" data-go="roots">More roots →</button></div>' + rootCard(wotd, true) + '</div>' +
       '<div class="grid">' + SECTIONS.map(function (s) {
         return '<button type="button" class="card section-card" data-go="' + s[0] + '"><span class="emoji">' + s[1] + '</span><h3>' + s[2] + '</h3><p>' + bnify(s[3]) + '</p></button>';
@@ -954,15 +1341,143 @@
   };
 
   /* ---------- Script School ---------- */
-  views.script = function (root) {
-    var S = window.DATA_SCRIPT;
+  var SIGN_VOWEL = { 'া': 'আ', 'ি': 'ই', 'ী': 'ঈ', 'ু': 'উ', 'ে': 'এ', 'ো': 'ও', 'ৌ': 'ঔ' };
+  var RARE_LETTER_WORDS = { 'ঊ': 'ঊষা', 'ঙ': 'ব্যাঙ', 'ণ': 'হরিণ', 'ষ': 'ষাঁড়', 'ঢ়': 'আষাঢ়', 'ৎ': 'শরৎ', 'ঃ': 'দুঃখ', 'ং': 'বাংলা', 'ঁ': 'চাঁদ' };
+  // A lone vowel is over before the ear catches it, so letters are said twice and then used in a word.
+  function sayLetter(g, word) {
+    g = g.replace('◌', '');
+    if (!word) {
+      word = RARE_LETTER_WORDS[g];
+      (window.DATA_SCRIPT_PATH || []).forEach(function (st) { st.letters.forEach(function (l) { if (!word && l[0] === g) word = l[2]; }); });
+    }
+    var alone = SIGN_VOWEL[g] || (/^[ৎংঃঁ]$/.test(g) || g.indexOf('্') > 0 ? '' : g);
+    return (alone ? alone + '|' + alone + (word ? '|' : '') : '') + (word || '');
+  }
+  function letterFace(g) { return g.replace('◌', 'ক').replace(/^ক([ংঁ])$/, 'আ$1'); }
+
+  function scriptStep(root, k) {
+    var P = window.DATA_SCRIPT_PATH, st = P[k], seen = [], pos = 0, right = 0, asked = 0, done = false;
+    for (var i = 0; i <= k; i++) seen = seen.concat(P[i].letters);
+    function others(l, n) {   // letters that sound different: স and শ cannot be told apart by ear
+      var sounds = [l[1]];
+      return shuffle(seen).filter(function (x) { if (sounds.indexOf(x[1]) >= 0) return false; sounds.push(x[1]); return true; }).slice(0, n);
+    }
+    var ex = [];
+    st.letters.forEach(function (l, i) { ex.push({ t: 'letter', l: l }); if (i % 2) ex.push({ t: 'pickLetter', l: st.letters[i - 1] }); });
+    ex = ex.concat(shuffle(st.letters).map(function (l, i) { return { t: i % 2 ? 'pickLetter' : 'pickSound', l: l }; }), shuffle(st.read).map(function (w) { return { t: 'read', w: w }; }));
+    root.innerHTML = '<div class="practice"><div class="row" style="justify-content:space-between;margin-bottom:8px"><button type="button" class="link-btn" data-quit>✕ Quit</button><span class="small muted">🔤 ' + esc(st.title) + '</span></div><div class="progress"><span style="width:0"></span></div><div class="card" id="ex"></div></div>';
+    var box = $('#ex', root), bar = $('.progress span', root);
+    $('[data-quit]', root).onclick = function () { go('script'); };
+    function opt(ok, label, cls) { return '<button type="button" class="choice ' + (cls || '') + '" data-ok="' + (ok ? 1 : 0) + '">' + label + '</button>'; }
+    function show() {
+      done = false;
+      bar.style.width = 100 * pos / ex.length + '%';
+      var e = ex[pos], l = e.l, w = e.w, html, say = null;
+      if (e.t === 'letter') {
+        say = sayLetter(l[0], l[2]);
+        html = '<div class="exercise-kind">New ' + (l[0][0] === '◌' ? 'vowel sign' : 'letter') + '</div><div class="letter-meet"><div class="trace-wrap"><canvas class="trace" width="440" height="440" aria-label="Trace the letter"></canvas><button type="button" class="link-btn small" data-clear>Clear</button></div>' +
+          '<div class="center"><div class="prompt-roman">' + esc(l[1]) + '</div><div class="meet-pic" aria-hidden="true">' + l[5] + '</div><p>as in <span class="bn">' + esc(l[2]) + '</span> <i>' + esc(l[3]) + '</i>, ' + esc(l[4]) + '</p>' + speakBtn(say, 'Play letter', true) + (l[6] ? '<p class="small muted">' + bnify(l[6]) + '</p>' : '') + '</div></div>' +
+          '<p class="center small muted" data-tracemsg>Trace it with your finger, saying it out loud.</p><div class="center"><button type="button" class="btn" data-next>Got it →</button></div>';
+      } else if (e.t === 'pickLetter') {
+        say = sayLetter(l[0], l[2]);
+        html = '<div class="exercise-kind">Which one says this?</div><div class="prompt-roman">' + esc(l[1]) + '</div><p class="center">as in <i>' + esc(l[3]) + '</i> <span aria-hidden="true">' + l[5] + '</span> ' + speakBtn(say, 'Play letter') + '</p><div class="choices">' +
+          shuffle([l].concat(others(l, 3))).map(function (x) { return opt(x === l, esc(letterFace(x[0])), 'bnc glyphc'); }).join('') + '</div>';
+      } else if (e.t === 'pickSound') {
+        html = '<div class="exercise-kind">What sound is this?</div><div class="prompt-bn glyph-big">' + esc(letterFace(l[0])) + '</div>' + (l[0][0] === '◌' && !/[ংঁ]/.test(l[0]) ? '<p class="center small muted">the vowel riding on ক (k)</p>' : '') + '<div class="choices">' +
+          shuffle([l].concat(others(l, 3))).map(function (x) { return opt(x === l, esc(x[1]), 'romanc'); }).join('') + '</div>';
+      } else {
+        var opts = shuffle([w].concat(shuffle(st.read.concat(k ? P[k - 1].read : [])).filter(function (x, i, a) { return x[2] !== w[2] && a.findIndex(function (y) { return y[2] === x[2]; }) === i; }).slice(0, 3)));
+        html = '<div class="exercise-kind">You can read this. What is it?</div><div class="prompt-bn glyph-big">' + esc(w[0]) + '</div><div class="choices">' + opts.map(function (x) { return opt(x === w, '<span class="opt-pic" aria-hidden="true">' + x[3] + '</span> ' + esc(x[2])); }).join('') + '</div>';
+      }
+      box.innerHTML = html + '<div data-fb></div>';
+      if (e.t === 'letter') traceable($('.trace', box), letterFace(l[0]), $('[data-tracemsg]', box), $('[data-clear]', box));
+      var at = pos;
+      if (say) setTimeout(function () { if (at === pos && !done && box.isConnected) speak(say); }, 250);
+    }
+    box.onclick = function (ev) {
+      if (ev.target.closest('[data-next]')) { pos++; if (pos < ex.length) show(); else finish(); return; }
+      var b = ev.target.closest('[data-ok]');
+      if (!b || done) return;
+      done = true; asked++;
+      var ok = b.getAttribute('data-ok') === '1', e = ex[pos];
+      $all('[data-ok]', box).forEach(function (x) { x.disabled = true; if (x.getAttribute('data-ok') === '1') x.classList.add('correct'); });
+      if (!ok) b.classList.add('wrong'); else { right++; addXP(3); }
+      buzz(ok ? 12 : [30, 40, 30]);
+      touchStreak(); save();
+      speak(e.w ? e.w[0] : sayLetter(e.l[0], e.l[2]));
+      var why = e.w ? '<span class="bn">' + esc(e.w[0]) + '</span> <i>' + esc(e.w[1]) + '</i>, ' + esc(e.w[2]) : '<span class="bn">' + esc(letterFace(e.l[0])) + '</span> has the sound <i>' + esc(e.l[1]) + '</i>, as in <i>' + esc(e.l[3]) + '</i>';
+      $('[data-fb]', box).innerHTML = '<div class="feedback ' + (ok ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(ok ? pick(['momoHappy', 'pennyHappy']) : 'momoSeal', 60) + '</div><div class="fb-text"><b>' + (ok ? 'Yes!' : 'Not quite.') + '</b> ' + why + '</div><button type="button" class="btn" data-next>Continue →</button></div>';
+      $('[data-next]', box).focus();
+    };
+    function finish() {
+      state.scriptSteps[k] = true;
+      addXP(10); recordStudyTime(); save();
+      bar.style.width = '100%';
+      box.innerHTML = '<div class="finish"><p class="exercise-kind">Step ' + (k + 1) + ' complete</p><p class="score">' + right + ' of ' + asked + '</p><p>You can now read: ' + st.read.map(function (w) { return '<span class="bn">' + esc(w[0]) + '</span>'; }).join(', ') + '</p><div class="scene">' + dog(k + 1 === P.length ? 'momoTrustFall' : 'pennyLegPush', 260) + '</div>' +
+        '<div class="row" style="justify-content:center">' + (k + 1 < P.length ? '<button type="button" class="btn" data-n>Next letters →</button>' : '') + '<button type="button" class="btn secondary" data-b>Back to Script School</button></div></div>';
+      if ($('[data-n]', box)) $('[data-n]', box).onclick = function () { go('script', k + 1); };
+      $('[data-b]', box).onclick = function () { go('script'); };
+    }
+    show();
+  }
+  // Finger tracing: a pale letter to draw over. Praise when most of it is covered; it never blocks.
+  function traceable(cv, glyph, msg, clearBtn) {
+    var c = cv.getContext('2d'), W = cv.width, H = cv.height, mask = null, drawing = false, last = null;
+    function base() {
+      c.clearRect(0, 0, W, H);
+      c.globalCompositeOperation = 'source-over';
+      var size = glyph.length > 2 ? 190 : 270;
+      c.font = '600 ' + size + 'px "Noto Serif Bengali", "Kohinoor Bangla", serif';
+      c.fillStyle = '#eadfce';
+      c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+      var m = c.measureText(glyph);   // centre the ink itself: Bengali letters sit high in their line box
+      c.fillText(glyph, (W + m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (H + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+      mask = c.getImageData(0, 0, W, H).data;
+    }
+    function covered() {
+      var now = c.getImageData(0, 0, W, H).data, all = 0, hit = 0;
+      for (var y = 0; y < H; y += 4) for (var x = 0; x < W; x += 4) {
+        var i = (y * W + x) * 4;
+        if (mask[i + 3] > 128) { all++; if (now[i] < 215 && now[i + 2] < 120) hit++; }
+      }
+      return all ? hit / all : 0;
+    }
+    function at(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+    cv.onpointerdown = function (e) { drawing = true; last = at(e); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } e.preventDefault(); };
+    cv.onpointermove = function (e) {
+      if (!drawing) return;
+      var p = at(e);
+      c.strokeStyle = '#c1502e'; c.lineWidth = 26; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(last[0], last[1]); c.lineTo(p[0], p[1]); c.stroke(); last = p;
+    };
+    cv.onpointerup = cv.onpointercancel = function () {
+      if (!drawing) return;
+      drawing = false;
+      if (covered() > 0.6) msg.innerHTML = '<b>Lovely handwriting!</b> Penny would like it framed.';
+    };
+    clearBtn.onclick = function () { base(); msg.textContent = 'Trace it with your finger, saying it out loud.'; };
+    base();
+    if (document.fonts && document.fonts.load) document.fonts.load('600 100px "Noto Serif Bengali"', glyph).then(function () { if (cv.isConnected && !drawing && !last) base(); }).catch(function () {});
+  }
+
+  views.script = function (root, arg) {
+    var S = window.DATA_SCRIPT, P = window.DATA_SCRIPT_PATH || [];
     if (!state.visited.script) { state.visited.script = true; save(); }
+    var stepsDone = P.filter(function (_, i) { return state.scriptSteps[i]; }).length;
+    var nextK = P.findIndex(function (_, i) { return !state.scriptSteps[i]; });
+    if (arg != null && P[+arg]) return scriptStep(root, +arg);
+    root.addEventListener('click', function (e) { var b = e.target.closest('[data-sstep]'); if (b) go('script', b.getAttribute('data-sstep')); });
     function tile(l, withMatra) {
-      return '<button type="button" class="tile" data-say="' + esc(l.g) + '"' + (hasVoice() ? '' : ' title="' + esc(NO_VOICE_TIP) + '"') + '><span class="glyph">' + l.g + '</span><span class="rom">' + esc(l.r) + '</span><span class="ipa">/' + esc(l.i) + '/</span>' +
+      return '<button type="button" class="tile" data-say="' + esc(sayLetter(l.g)) + '"' + (hasVoice() ? '' : ' title="' + esc(NO_VOICE_TIP) + '"') + '><span class="glyph">' + l.g + '</span><span class="rom">' + esc(l.r) + '</span><span class="ipa">/' + esc(l.i) + '/</span>' +
         (withMatra ? '<span class="matra">sign: ' + (l.m === '(none)' ? '—' : '◌' + l.m) + '</span>' : '') + '<span class="note">' + bnify(l.n) + '</span></button>';
     }
     root.innerHTML =
       '<div class="section-head"><h1>Script School</h1>' + (hasVoice() ? '' : '<span class="voice-note">🔇 No Bengali voice on this device — tiles are silent.</span>') + '</div>' +
+      '<div class="card"><h2>Learn to read, a few letters at a time</h2><p class="muted">Separate from the lessons, so go at any pace. Each step has a few letters to hear and trace, then real words you can already read. ' + stepsDone + ' of ' + P.length + ' done.</p>' +
+      '<div class="script-path">' + P.map(function (st, i) {
+        return '<button type="button" class="path-step' + (state.scriptSteps[i] ? ' done' : i === nextK ? ' next' : '') + '" data-sstep="' + i + '"><span class="n">' + (state.scriptSteps[i] ? '✓' : i + 1) + '</span><span class="bn">' + st.letters.map(function (l) { return esc(l[0]); }).join(' ') + '</span><small>' + esc(st.title) + '</small></button>';
+      }).join('') + '</div></div>' +
+      '<details class="all-letters"><summary>All the letters, for reference</summary>' +
       '<div class="card"><p>' + S.intro + '</p></div>' +
       '<div class="card"><h2>Vowels <span class="muted small">(স্বরবর্ণ)</span></h2><div class="tiles">' + S.vowels.map(function (v) { return tile(v, true); }).join('') + '</div></div>' +
       '<div class="card"><h2>Consonants <span class="muted small">(ব্যঞ্জনবর্ণ)</span></h2>' + S.consonantGroups.map(function (g) {
@@ -976,7 +1491,121 @@
       }).join('') + '</div></div>' +
       '<div class="card"><h2>Digits</h2><div class="tiles">' + S.digits.map(function (d) {
         return '<button type="button" class="tile" data-say="' + d.g + '"><span class="glyph">' + d.g + '</span><span class="rom">' + d.v + '</span><span class="ipa">' + esc(d.r) + '</span></button>';
-      }).join('') + '</div><p class="small" style="margin-top:12px">' + esc(S.digitNote) + '</p></div>';
+      }).join('') + '</div><p class="small" style="margin-top:12px">' + esc(S.digitNote) + '</p></div></details>';
+  };
+
+  /* ---------- Sound & voice ----------
+   * Choose and slow down the device voice, or record a real one. Recordings live in this browser only
+   * (IndexedDB) and travel to another phone as a file: they are never part of the public site. */
+  function voiceGroups() {
+    var g = [];
+    units().forEach(function (u) {
+      [1, 2, 3].forEach(function (lv) {
+        var it = levelInfo(u, lv).words.map(function (i) { var w = u.vocab[i]; return [sayable(w.bn), w.roman, w.gloss]; });
+        u.sentences.forEach(function (s) { if (s.lv === lv) it.push([s.bn.join(' '), s.roman, s.gloss]); });
+        g.push({ id: u.id + ':' + lv, name: u.title + ', level ' + lv, items: it });
+      });
+      if (u.talk) g.push({ id: u.id + ':talk', name: u.title + ', conversation', items: u.talk.lines.map(function (l) { return [l[1], l[2], l[3]]; }) });
+    });
+    var seen = {}, letters = [];
+    (window.DATA_SCRIPT_PATH || []).forEach(function (st) {
+      st.letters.forEach(function (l) { sayLetter(l[0], l[2]).split('|').concat([l[2]]).forEach(function (t) { if (!seen[t]) { seen[t] = 1; letters.push([t, t === l[2] ? l[3] : l[1], t === l[2] ? l[4] : 'the letter alone, held a little long']); } }); });
+      st.read.forEach(function (w) { if (!seen[w[0]]) { seen[w[0]] = 1; letters.push([w[0], w[1], w[2]]); } });
+    });
+    g.push({ id: 'letters', name: 'Script School letters and words', items: letters });
+    g.push({ id: 'pairs', name: 'Lab: sound pairs', items: [].concat.apply([], window.DATA_LAB.minimalPairs.map(function (p) { return [[p.a.bn, p.a.r, p.a.g], [p.b.bn, p.b.r, p.b.g]]; })) });
+    return g;
+  }
+  views.voice = function (root, arg) {
+    var vs = bnVoices(), groups = voiceGroups(), g = groups.find(function (x) { return x.id === arg; }) || groups[0], all = {};
+    groups.forEach(function (x) { x.items.forEach(function (i) { all[clipKey(i[0])] = 1; }); });
+    function count(items) { return items.filter(function (i) { return clips[clipKey(i[0])]; }).length; }
+    function haveAll() { return Object.keys(all).filter(function (k) { return clips[k]; }).length; }
+    var test = 'বিয়ে|বাড়ি|আমি ভালো আছি';
+    root.innerHTML = '<div class="section-head"><h1>Sound &amp; voice</h1></div>' +
+      '<div class="card"><h2>The voice on this device</h2>' + (vs.length
+        ? '<div class="row"><label>Voice <select id="voicesel">' + vs.map(function (v) { return '<option value="' + esc(v.name) + '"' + (bnVoice && v.name === bnVoice.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.lang + ')') + '</option>'; }).join('') + '</select></label>' +
+          '<label>Speed <select id="ratesel">' + [[0.55, 'Very slow'], [0.75, 'Slow'], [0.9, 'Normal'], [1, 'Fast']].map(function (r) { return '<option value="' + r[0] + '"' + (state.settings.rate === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></label>' +
+          '<button type="button" class="btn teal small" data-test>🔊 Test</button></div><p class="small muted">The test says <i>biye</i> (bee-yeh), <i>baṛi</i> (bah-ree), <i>ami bhalo achhi</i>. If a voice still swallows sounds, try another one here, or download a better one below.</p>'
+        : '<p>🔇 There is no Bengali voice on this device yet.</p>') +
+      '<details' + (vs.length ? '' : ' open') + '><summary><b>How to add a better Bengali voice</b></summary><ul>' + window.DATA_LAB.voiceHelp.map(function (h) { return '<li>' + h + '</li>'; }).join('') + '</ul></details></div>' +
+      '<div class="card"><h2>👂 The vowels, by ear</h2><p class="muted small">Bengali vowels are short and clean. Hear each one alone, then inside a word.</p><div class="ear">' +
+      [['অ', 'ô', 'aw, as in "saw"', 'জল', 'jôl', 'water'], ['আ', 'a', 'ah, as in "father"', 'মা', 'ma', 'mother'], ['ই', 'i', 'ee, as in "see"', 'দিদি', 'didi', 'older sister'], ['উ', 'u', 'oo, as in "moon"', 'দুধ', 'dudh', 'milk'], ['এ', 'e', 'ay without the glide, like "bed"', 'কে', 'ke', 'who'], ['অ্যা', 'æ', 'a, as in "cat"', 'এক', 'æk', 'one'], ['ও', 'o', 'oh, cut short', 'বোন', 'bon', 'sister']].map(function (v) {
+        return '<div class="ear-row"><b>' + v[1] + '</b><span>' + v[2] + '<br><small class="muted">' + v[4] + ', ' + v[5] + '</small></span>' + speakBtn(v[0] + '|' + v[0] + '|' + v[3], 'Play ' + v[1], true) + '</div>';
+      }).join('') + '</div></div>' +
+      '<div class="card"><h2>🎙️ Record a real voice</h2><p>A native speaker beats any computer. Record words here and the app plays them instead of the device voice, everywhere. Then send the file to the other phone and import it there. Recordings stay on the devices you put them on.</p>' +
+      '<p class="small"><b data-total></b></p><div class="row"><button type="button" class="btn secondary small" data-vexport>⬇ Save voice file</button><label class="btn secondary small file-btn">⬆ Import voice file<input type="file" accept=".json,application/json" data-vimport></label></div><p class="small" data-vmsg role="status"></p>' +
+      (canRecord() ? '' : '<p class="small muted">This browser cannot record here. Importing a voice file still works.</p>') +
+      '<label>Words to record <select id="vgroup">' + groups.map(function (x) { return '<option value="' + x.id + '"' + (x === g ? ' selected' : '') + '>' + esc(x.name) + ' (' + count(x.items) + '/' + x.items.length + ')</option>'; }).join('') + '</select></label>' +
+      '<div data-vlist></div></div>';
+    var msg = $('[data-vmsg]', root), list = $('[data-vlist]', root);
+    function row(i) {
+      var it = g.items[i], has = !!clips[clipKey(it[0])];
+      return '<div class="rec-row" data-row="' + i + '"><div><span class="bn">' + esc(it[0]) + '</span><br><span class="small"><i>' + esc(it[1]) + '</i> · ' + esc(it[2]) + '</span></div><div class="rec-btns">' +
+        (canRecord() ? '<button type="button" class="icon-btn" data-rec aria-label="Record ' + esc(it[1]) + '">' + (has ? '🔴' : '🎙️') + '</button>' : '') +
+        (has ? '<button type="button" class="icon-btn" data-play aria-label="Play recording">▶</button><button type="button" class="icon-btn" data-del aria-label="Delete recording">🗑</button>' : '') + '</div></div>';
+    }
+    function draw() { list.innerHTML = g.items.map(function (_, i) { return row(i); }).join(''); total(); }
+    function total() { $('[data-total]', root).textContent = haveAll() + ' of ' + Object.keys(all).length + ' recorded on this device'; }
+    function redraw(i) { var r = $('[data-row="' + i + '"]', list); if (r) r.outerHTML = row(i); total(); }
+    list.onclick = function (e) {
+      var r = e.target.closest('[data-row]');
+      if (!r) return;
+      var i = +r.getAttribute('data-row'), text = g.items[i][0];
+      if (e.target.closest('[data-play]')) return playBlob(clips[clipKey(text)]);
+      if (e.target.closest('[data-del]')) return saveClip(text, null, function () { redraw(i); });
+      if (!e.target.closest('[data-rec]')) return;
+      toggleRecord(function (st, blob) {
+        var b = $('[data-row="' + i + '"] [data-rec]', list);
+        if (b) { b.classList.toggle('recording', st === 'recording'); b.textContent = st === 'recording' ? '⏹' : '🎙️'; }
+        if (st === 'error') msg.textContent = 'The microphone is not available. Check the permission for this site.';
+        if (st === 'done') saveClip(text, blob, function (ok) { if (!ok) { msg.textContent = 'That recording could not be saved on this device.'; return; } redraw(i); playBlob(blob); });
+      });
+    };
+    $('#vgroup', root).onchange = function () { go('voice', this.value); };
+    if (vs.length) {
+      $('#voicesel', root).onchange = function () { state.settings.voice = this.value; save(); findVoice(); };
+      $('#ratesel', root).onchange = function () { state.settings.rate = +this.value; save(); };
+      $('[data-test]', root).onclick = function () { speak(test); };
+    }
+    $('[data-vexport]', root).onclick = function () {
+      var keys = Object.keys(clips), out = { app: 'bhasha-bondhu-voice', version: 1, clips: {} }, left = keys.length;
+      if (!left) { msg.textContent = 'Nothing is recorded yet.'; return; }
+      keys.forEach(function (k) {
+        var fr = new FileReader();
+        fr.onload = function () { out.clips[k] = fr.result; if (!--left) ship(); };
+        fr.onerror = function () { if (!--left) ship(); };
+        fr.readAsDataURL(clips[k]);
+      });
+      function ship() {
+        var a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+        a.href = url; a.download = 'bhasha-bondhu-voice.json'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        msg.textContent = 'Saved ' + plural(Object.keys(out.clips).length, 'recording') + '. Send the file to the other phone, then choose Import voice file there.';
+      }
+    };
+    $('[data-vimport]', root).onchange = function () {
+      if (!this.files[0]) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var d; try { d = JSON.parse(fr.result); } catch (e) { d = null; }
+        if (!d || d.app !== 'bhasha-bondhu-voice' || !d.clips) { msg.textContent = 'That is not a Bhasha Bondhu voice file.'; return; }
+        var keys = Object.keys(d.clips), left = keys.length, good = 0;
+        if (!left) msg.textContent = 'That voice file is empty.';
+        function one(ok) { if (ok) good++; if (!--left) { if (current.view === 'voice') render(); toast('🎙️', 'Imported ' + good + ' of ' + plural(keys.length, 'recording') + '.'); } }
+        keys.forEach(function (k) {
+          var blob = null;
+          try {
+            var m = /^data:(audio\/[^,]*);base64,(.+)$/.exec(d.clips[k]), raw = atob(m[2]), u8 = new Uint8Array(raw.length);
+            for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+            blob = new Blob([u8], { type: m[1] });
+          } catch (e) { /* counted as not imported */ }
+          if (blob) saveClip(k, blob, one); else one(false);
+        });
+      };
+      fr.readAsText(this.files[0]);
+    };
+    draw();
   };
 
   /* ---------- The Lab ---------- */
@@ -1100,7 +1729,7 @@
 
   function labPairs(box) {
     var L = window.DATA_LAB;
-    if (!hasVoice()) {
+    if (!L.minimalPairs.every(function (p) { return canSay(p.a.bn) && canSay(p.b.bn); })) {
       box.innerHTML = '<div class="card"><h3>🔇 No Bengali voice on this device</h3><p>Minimal pairs need a Bengali text-to-speech voice. Until you install one, here are the pairs as study cards — say each one aloud, exaggerating the puff of air on the aspirated sound. Hold a tissue in front of your mouth: it should flutter for <i>kh</i>, <i>bh</i>, <i>dh</i>… and stay still for <i>k</i>, <i>b</i>, <i>d</i>.</p>' +
         '<details><summary><b>How to install a Bengali voice</b></summary><ul>' + L.voiceHelp.map(function (h) { return '<li>' + h + '</li>'; }).join('') + '</ul></details></div>' +
         '<div class="grid wide">' + L.minimalPairs.map(function (p) {
@@ -1198,7 +1827,7 @@
       var item = wordByKey(cast[i]), w = item.word, done = false;
       var opts = shuffle([w.gloss].concat(shuffle(item.unit.vocab.map(function (v) { return v.gloss; }).concat(pool).filter(function (g, k, a) { return g !== w.gloss && a.indexOf(g) === k; })).slice(0, 3)));
       body.innerHTML = '<div class="practice"><div class="progress"><span style="width:' + (100 * i / cast.length) + '%"></span></div><p class="confessional">' + esc(pick(CONFESSIONALS)) + '</p>' +
-        '<div class="card"><p class="exercise-kind">Contestant ' + (i + 1) + ' of ' + cast.length + ' · ' + item.unit.emoji + ' ' + esc(item.unit.title) + '</p><div class="prompt-bn">' + esc(w.bn) + '</div><div class="center">' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
+        '<div class="card"><p class="exercise-kind">Contestant ' + (i + 1) + ' of ' + cast.length + ' · ' + item.unit.emoji + ' ' + esc(item.unit.title) + '</p>' + wordFace(w) + '<div class="center">' + speakBtn(sayable(w.bn), 'Play', true) + '</div>' +
         '<div class="choices">' + opts.map(function (o) { return '<button type="button" class="choice" data-g="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div><div data-fb></div></div></div>';
       body.onclick = function (e) {
         if (e.target.closest('[data-next]')) { i++; if (i < cast.length) showCard(); else ceremony(); return; }
@@ -1213,7 +1842,7 @@
         if (ok) { addXP(3); survivors.push(w); } else { touchStreak(); eliminated.push(w); }
         save();
         $('[data-fb]', body).innerHTML = '<div class="feedback ' + (ok ? 'good' : 'bad') + '"><div class="fb-dog">' + dog(ok ? pick(['momoHappy', 'pennyHappy']) : 'momoSeal', 60) + '</div><div class="fb-text"><b>' +
-          (ok ? 'Survivor! +3 XP' : 'Eliminated.') + '</b> <span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + (ok ? '' : '<br><span class="small">Back in the villa in 10 minutes.</span>') +
+          (ok ? 'Survivor! +3 XP' : 'Eliminated.') + '</b> ' + wordInline(w) + (ok ? '' : '<br><span class="small">Back in the villa in 10 minutes.</span>') +
           '</div><button type="button" class="btn" data-next>' + (i + 1 < cast.length ? 'Next contestant →' : 'To the ceremony 🌹') + '</button></div>';
         $('[data-next]', body).focus();
       };
@@ -1222,7 +1851,7 @@
       state.counters.episodes++;
       touchStreak();
       save();
-      function li(w) { return '<li><span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '</li>'; }
+      function li(w) { return '<li>' + wordInline(w) + '</li>'; }
       body.onclick = null;
       body.innerHTML = '<div class="card ceremony"><h2 class="center">🌹 The Elimination Ceremony</h2><p class="center muted">Episode ' + state.counters.episodes + ': ' + bnify(title) + '</p>' +
         '<div class="grid wide"><div><h3>Survivors (' + survivors.length + ')</h3><ul>' + (survivors.map(li).join('') || '<li class="muted">Nobody. Dramatic.</li>') + '</ul></div>' +
@@ -1276,8 +1905,8 @@
         flipped = false;
         body.innerHTML = '<p class="card-progress">' + plural(queue.length, 'card') + ' left · ✓ ' + got + ' got it · ↺ ' + again + ' to revisit</p>' +
           '<div class="flashcard-wrap"><button type="button" class="flashcard" aria-label="Flip card"><div class="face front">' +
-          (c.up === 'bn' ? '<div class="big-bn">' + esc(w.bn) + '</div>' : '<div class="big-en">' + esc(w.gloss) + '</div>') +
-          '<div class="hint">tap or press Space to flip</div></div><div class="face back"><div class="big-en">' + esc(w.gloss) + '</div><div class="big-bn" style="font-size:1.9rem">' + esc(w.bn) + '</div><div><i>' + esc(w.roman) + '</i> ' + speakBtn(w.bn.replace(/[!?]/g, ''), 'Play') + '</div>' +
+          (c.up === 'bn' ? (scriptOn() ? '<div class="big-bn">' + esc(w.bn) + '</div>' : '<div class="big-en">' + esc(w.roman) + '</div>') : '<div class="big-en">' + esc(w.gloss) + '</div>') +
+          '<div class="hint">tap or press Space to flip</div></div><div class="face back"><div class="big-en">' + esc(w.gloss) + '</div>' + (scriptOn() ? '<div class="big-bn" style="font-size:1.9rem">' + esc(w.bn) + '</div>' : '<div class="meet-pic small-pic" aria-hidden="true">' + w.pic + '</div>') + '<div><i>' + esc(w.roman) + '</i> ' + speakBtn(sayable(w.bn), 'Play') + '</div>' +
           '<p class="small muted" style="margin-top:8px">' + bnify(backNote(w)) + '</p></div></button></div>' +
           '<div class="row" style="justify-content:center"><button type="button" class="btn secondary" data-again disabled>↺ Again</button><button type="button" class="btn teal" data-got disabled>✓ Got it</button></div>' +
           '<p class="center small muted keys-hint" style="margin-top:8px"><kbd>Space</kbd> flip · <kbd>←</kbd> again · <kbd>→</kbd> got it</p>' +
@@ -1289,7 +1918,7 @@
         flipped = !flipped;
         f.classList.toggle('flipped', flipped);
         $('[data-again]', body).disabled = $('[data-got]', body).disabled = false;
-        if (flipped && queue[0].up === 'en') speak(queue[0].w.bn.replace(/[!?]/g, ''));
+        if (flipped && queue[0].up === 'en') speak(sayable(queue[0].w.bn));
       }
       function answer(ok) {
         if ($('[data-got]', body).disabled) return;
@@ -1305,7 +1934,7 @@
         document.removeEventListener('keydown', keys);
         body.innerHTML = '<div class="card center">' + dog(perfect ? 'momoChaseBall' : 'pennyHappy', perfect ? 420 : 160) +
           '<h2>' + (perfect ? 'A perfect run!' : 'Deck complete') + '</h2><p>' + plural(total, 'card') + ' · +' + xp + ' XP</p>' +
-          (tricky.length ? '<div class="card tight" style="text-align:left"><h3>Tricky words</h3><ul>' + tricky.map(function (w) { return '<li><span class="bn">' + esc(w.bn) + '</span> <i>' + esc(w.roman) + '</i> — ' + esc(w.gloss) + '</li>'; }).join('') + '</ul></div>' : '') +
+          (tricky.length ? '<div class="card tight" style="text-align:left"><h3>Tricky words</h3><ul>' + tricky.map(function (w) { return '<li>' + wordInline(w) + '</li>'; }).join('') + '</ul></div>' : '') +
           '<div class="row" style="justify-content:center">' + (tricky.length ? '<button type="button" class="btn" data-drill>Drill the tricky ones</button>' : '') +
           '<button type="button" class="btn secondary" data-reshuffle>Reshuffle this deck</button><button type="button" class="btn secondary" data-choose>Choose another deck</button></div></div>';
         body.onclick = function (e) {
@@ -1527,6 +2156,7 @@
   });
   $('#brand').addEventListener('click', function () { go('home'); });
   updateBadges();
+  openClips(function () { if (current.view === 'voice') render(); });
   $('#tabbar').addEventListener('click', function (e) {
     var b = e.target.closest('[data-tab]');
     if (!b) return;

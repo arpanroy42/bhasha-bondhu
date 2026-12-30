@@ -9,7 +9,7 @@ window.DATA_CULTURE = {
 <p>In a Kolkata family you will almost never call an elder by their name. You call them by their <b>relationship to you</b> — and once you marry Arpan, his relatives become yours, with new titles.</p>
 <h2>The golden rule: address by relationship</h2>
 <table><tr><th>Person</th><th>What they are</th><th>What you call them</th></tr>
-<tr><td>Arpan's father</td><td class="bn">শ্বশুর shôshur</td><td class="bn">বাবা baba</td></tr>
+<tr><td>Arpan's father</td><td class="bn">শ্বশুর shoshur</td><td class="bn">বাবা baba</td></tr>
 <tr><td>Arpan's mother</td><td class="bn">শাশুড়ি shashuṛi</td><td class="bn">মা ma</td></tr>
 <tr><td>Arpan's older brother</td><td class="bn">ভাসুর bhashur</td><td class="bn">দাদা dada</td></tr>
 <tr><td>Arpan's older sister</td><td class="bn">ননদ nônod</td><td class="bn">দিদি didi</td></tr>

@@ -566,3 +566,71 @@ button.host-dog.boing .mascot { animation: boing .45s ease; }
 @keyframes boing { 0% { transform: scale(1); } 35% { transform: scale(1.12) rotate(-4deg); } 65% { transform: scale(.95) rotate(3deg); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { button.host-dog.boing .mascot { animation: none; } }
 .host-dog .mascot { display: inline-block; }
+
+/* ---------- levels, speaking-first lessons ---------- */
+.prompt-roman { font-family: var(--font-head); font-size: 2.1rem; font-weight: 700; text-align: center; margin: 8px 0; color: var(--terracotta-dark); }
+.prompt-roman.long, .prompt-bn.long { font-size: 1.45rem; }
+.choice.romanc, .chip.romanc { font-size: 1.1rem; font-weight: 600; font-style: italic; }
+.choices.one { grid-template-columns: 1fr; }
+.opt-pic { font-size: 1.3rem; }
+.meet-pic { font-size: 4.4rem; line-height: 1.15; text-align: center; }
+.meet-pic.small-pic { font-size: 2.8rem; }
+.meet-tools { display: flex; justify-content: center; gap: 12px; margin: 10px 0; }
+.meet-tools .icon-btn { width: 52px; height: 52px; font-size: 1.35rem; }
+.icon-btn.recording { background: #fbe9e3; border-color: var(--terracotta); animation: bump .8s infinite; }
+.vocab-bn .pic { font-size: 1.7rem; }
+.romanline { font-size: 1.12rem; font-weight: 600; font-style: italic; }
+.lesson-tools { justify-content: space-between; margin-bottom: 14px; }
+.script-switch { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; font: inherit; font-size: .92rem; color: var(--ink); cursor: pointer; padding: 8px 0; min-height: 44px; }
+.script-switch .knob { width: 42px; height: 24px; border-radius: 99px; background: #cdbfae; position: relative; transition: background .15s; flex: none; }
+.script-switch .knob::after { content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: left .15s; }
+.script-switch[aria-checked="true"] .knob { background: var(--teal); }
+.script-switch[aria-checked="true"] .knob::after { left: 21px; }
+.next-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-color: var(--mustard); background: #fffaf0; }
+.next-card h2, .next-card p { margin: 0; }
+.pips { display: flex; gap: 6px; margin-top: 10px; }
+.pip { font-size: 1rem; filter: grayscale(1); opacity: .3; }
+.pip.open { opacity: .65; }
+.pip.done { filter: none; opacity: 1; }
+.level-head { display: flex; align-items: center; gap: 12px; }
+.level-head h2, .level-head p { margin: 0; }
+.level-head .done-tag { margin-left: auto; font-size: .82rem; font-weight: 700; color: var(--teal); white-space: nowrap; }
+.level-badge { font-size: 1.5rem; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--mustard-soft); flex: none; }
+.level-badge.done { background: var(--teal-soft); }
+.level.locked .level-badge { filter: grayscale(1); opacity: .6; }
+.steps { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
+.steps .step-n { font-weight: 400; opacity: .85; }
+.word-list > summary, .all-letters > summary { cursor: pointer; font-weight: 600; color: var(--teal); padding: 10px 0; }
+.talk { border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.talk-line { background: var(--mustard-soft); border-radius: 14px; padding: 8px 12px; margin: 0 40px 8px 0; }
+.talk-line.you { background: var(--teal-soft); margin: 0 0 8px 40px; }
+.talk-line .who { display: block; font-size: .74rem; font-weight: 700; color: var(--ink-muted); }
+.talk-line .bn { margin-right: 6px; }
+.talk-line .small { display: block; }
+
+/* ---------- Script School path ---------- */
+.script-path { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.path-step { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 12px 8px; cursor: pointer; font: inherit; color: var(--ink); }
+.path-step .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #f0e8dc; font-weight: 700; font-size: .85rem; }
+.path-step .bn { font-size: 1.35rem; font-weight: 600; }
+.path-step small { color: var(--ink-muted); }
+.path-step.done { border-color: var(--teal); } .path-step.done .n { background: var(--teal); color: #fff; }
+.path-step.next { border-color: var(--terracotta); background: #fff8f1; } .path-step.next .n { background: var(--terracotta); color: #fff; }
+.letter-meet { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; }
+.trace-wrap { text-align: center; }
+.trace { width: 100%; max-width: 260px; aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 18px; background: #fffdf9; touch-action: none; cursor: crosshair; display: block; margin: 0 auto 4px; }
+.glyph-big { font-size: 3.4rem; }
+.choice.glyphc { font-size: 1.9rem; }
+
+/* ---------- Sound & voice ---------- */
+.view-voice select { font: inherit; font-size: 1rem; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); max-width: 100%; }
+.rec-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding: 10px 0; }
+.rec-row .bn { font-size: 1.2rem; font-weight: 600; }
+.rec-btns { display: flex; gap: 8px; flex: none; }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 420px) { .letter-meet { gap: 8px; } .meet-pic { font-size: 3.6rem; } .script-path { grid-template-columns: 1fr 1fr; } }
+.ear { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 24px; }
+.ear-row { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding: 8px 0; }
+.ear-row b { font-size: 1.4rem; color: var(--terracotta); font-family: var(--font-head); }
+.next-card .exercise-kind { text-align: left; }
